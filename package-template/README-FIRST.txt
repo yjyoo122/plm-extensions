@@ -10,7 +10,8 @@ FUSION MANAGE UX  -  READ THIS FIRST
 5. The first time only, the browser asks you a few setup questions. Answer them and click Save.
 6. The app restarts by itself and you are ready to work.
 7. To stop the app, close the black window.
-8. After that first start, the icon "Fusion Manage UX" works too, and you can drag it to your desktop.
+8. The first start also creates the icon "Fusion Manage UX" in this folder. You can use it from then on
+   and drag it to your desktop.
 9. Nothing is installed on your computer and no administrator rights are needed. Start.cmd only records,
    for your own Windows user, where the Start / Stop helper of the browser extension is.
 10. Optional: the browser extension in the "chrome" folder adds the apps to the Fusion Manage menu and
@@ -28,7 +29,8 @@ FUSION MANAGE UX  -  READ THIS FIRST
 5. 初回のみ、ブラウザに設定の質問が表示されます。回答して保存してください。
 6. アプリが自動的に再起動し、使用できるようになります。
 7. 終了するときは、黒いウィンドウを閉じます。
-8. 2 回目以降は、アイコン「Fusion Manage UX」からも起動できます。デスクトップに置いても構いません。
+8. 初回起動時に、このフォルダにアイコン「Fusion Manage UX」が作成されます。次回からはこのアイコンでも
+   起動でき、デスクトップに置いても構いません。
 9. PC へのインストールは行われず、管理者権限も不要です。
 10. 任意: 「chrome」フォルダのブラウザ拡張機能を使うと、Chrome からアプリを起動、停止できます。
     詳細は docs\CHROME-EXTENSION.md をご覧ください。
@@ -45,7 +47,8 @@ FUSION MANAGE UX  -  READ THIS FIRST
 5. 처음 한 번만 브라우저에 설정 질문이 표시됩니다. 답하고 저장하십시오.
 6. 앱이 스스로 다시 시작되고 바로 사용할 수 있습니다.
 7. 종료하려면 검은 창을 닫습니다.
-8. 두 번째부터는 아이콘 "Fusion Manage UX"로도 시작할 수 있습니다. 바탕 화면에 두어도 됩니다.
+8. 처음 시작하면 이 폴더에 아이콘 "Fusion Manage UX"가 만들어집니다. 다음부터는 이 아이콘으로도 시작할 수
+   있고 바탕 화면에 두어도 됩니다.
 9. PC에 따로 설치되는 것은 없으며 관리자 권한도 필요하지 않습니다.
 10. 선택 사항: "chrome" 폴더의 브라우저 확장 프로그램을 사용하면 Chrome에서 앱을 시작하고 중지할 수
     있습니다. 자세한 내용은 docs\CHROME-EXTENSION.md를 참조하십시오.

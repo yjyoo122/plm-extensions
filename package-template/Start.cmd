@@ -69,8 +69,8 @@ if not exist "!PLMX_NODE!" (
 rem ---------------------------------------------------------------------------------------------------
 rem  DESKTOP SHORTCUT
 rem ---------------------------------------------------------------------------------------------------
-rem  A .lnk file stores an absolute path. The shortcut shipped in the zip therefore points at the folder
-rem  used when the package was built. It is rewritten here whenever this folder has a new location, so
+rem  A .lnk file stores an absolute path and the names of the user and computer, so none is shipped in the
+rem  zip. It is created here, and rewritten whenever this folder has a new location, so
 rem  the user can drag "Fusion Manage UX.lnk" onto their desktop and it keeps working.
 rem
 rem  PowerShell decides for itself whether anything changed, and saves only then. Doing the comparison

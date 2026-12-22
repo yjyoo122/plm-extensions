@@ -9,12 +9,12 @@
 //      npm run package:win -- --node=local --keep-staging
 //
 //  The result is dist/PLM-Extensions-v<version>-<yyyy-mm-dd>-win-x64.zip containing a self-contained folder:
-//  the application, a pre-installed node_modules, an embedded node.exe, Start.cmd and a .lnk shortcut.
+//  the application, a pre-installed node_modules, an embedded node.exe and Start.cmd.
 //  The end user never installs Node, never opens a terminal and never runs npm.
 //
-//  Only Node built-ins are used. PowerShell is shelled out to for two things Node cannot do natively:
-//  reading entries out of the official Node .zip distribution, and creating the Windows .lnk shortcut.
-//  Both are present on Windows 11 out of the box. Writing the output .zip is done in pure Node
+//  Only Node built-ins are used. PowerShell is shelled out to for the one thing Node cannot do natively:
+//  reading entries out of the official Node .zip distribution.
+//  It is present on Windows 11 out of the box. Writing the output .zip is done in pure Node
 //  (see writeZip below) because PowerShell's Compress-Archive is slow with the thousands of files in
 //  node_modules and inherits the 260 character path limit; --zip=powershell forces it as a fallback.
 //  ---------------------------------------------------------------------------------------------------------------
@@ -42,7 +42,6 @@ const DIST_DIR            = path.join(REPO_ROOT, 'dist');
 const EDITION             = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'version.json'), 'utf8'));
 const STAGING_DIR         = path.join(DIST_DIR, 'staging');
 const PACKAGE_FOLDER_NAME = 'Fusion Manage UX';
-const SHORTCUT_NAME       = 'Fusion Manage UX.lnk';
 const NODE_DIST_BASE      = 'https://nodejs.org/dist';
 const NODE_INDEX_URL      = 'https://nodejs.org/dist/index.json';
 const NODE_FALLBACK       = 'v26.15.1';    // used only when the release index cannot be fetched
@@ -135,8 +134,8 @@ function main() {
     console.log('  ----------------------------------------------------------------------------------');
     console.log();
 
-    //  Refused rather than attempted elsewhere : the shortcut and the extraction of node.exe out of the
-    //  Node distribution both need powershell.exe, and --node=local would silently embed a Linux or macOS
+    //  Refused rather than attempted elsewhere : the extraction of node.exe out of the
+    //  Node distribution needs powershell.exe, and --node=local would silently embed a Linux or macOS
     //  binary under the name node.exe, which produces a package that fails only on the end user's machine.
     if(process.platform !== 'win32') {
         throw new Error('this builder produces a Windows package and must be run on Windows, not on ' + process.platform);
@@ -166,7 +165,7 @@ function main() {
         warn('Dependency installation was skipped, the package ships WITHOUT node_modules');
     }
 
-    createShortcut(appDir);
+    checkPersonalData(appDir);
 
     let zipPath = path.join(DIST_DIR, 'PLM-Extensions-v' + EDITION.version + '-' + today() + '-win-x64.zip');
 
@@ -715,38 +714,41 @@ function installDependencies(appDir) {
 
 
 // ---------------------------------------------------------------------------------------------------------------
-//  WINDOWS SHORTCUT
+//  PERSONAL DATA
 // ---------------------------------------------------------------------------------------------------------------
-//  A .lnk stores an absolute target, so it is also given a relative path fallback. Start.cmd rewrites the
-//  shortcut with correct absolute paths the first time it runs from a new location, which is what makes
-//  copying the icon to the desktop work no matter where the user extracted the folder.
-function createShortcut(appDir) {
+//  The package is public. Nothing in it may name the account or the computer it was built on. This is also why no
+//  shortcut is shipped : Windows writes the user name, the computer name and the account id into every .lnk file.
+//  Start.cmd creates the shortcut on the computer of the user instead.
+function checkPersonalData(appDir) {
 
-    let script = [
-        '$ErrorActionPreference = "Stop"',
-        '$shell    = New-Object -ComObject WScript.Shell',
-        '$shortcut = $shell.CreateShortcut(' + psString(path.join(appDir, SHORTCUT_NAME)) + ')',
-        '$shortcut.TargetPath       = ' + psString(path.join(appDir, 'Start.cmd')),
-        '$shortcut.WorkingDirectory = ' + psString(appDir),
-        '$shortcut.IconLocation     = ' + psString(path.join(appDir, 'public', 'favicon.ico') + ',0'),
-        '$shortcut.Description      = "Fusion Manage UX - starts the local server and opens the apps"',
-        //  1 = normal window. The console window IS the running server and README-FIRST tells the user
-        //  to leave it open, so it must never start minimised. A minimised window would also hide the
-        //  "port already in use" and "runtime\node.exe is missing" messages, which end in a pause.
-        '$shortcut.WindowStyle      = 1',
-        'try { $shortcut.RelativePath = ".\\Start.cmd" } catch { }',
-        '$shortcut.Save()'
-    ].join('\r\n');
+    let terms = [os.homedir(), os.homedir().replace(/\\/g, '/'), os.homedir().replace(/\\/g, '\\\\'), os.hostname()];
+    let found = [];
+    let search = [];
 
-    let result = runPowerShell(script);
+    for(let term of terms) search.push(Buffer.from(term.toLowerCase(), 'latin1'), Buffer.from(term.toLowerCase(), 'utf16le'));
 
-    if(result.status !== 0) {
-        warn('The shortcut ' + SHORTCUT_NAME + ' could not be created : ' + powerShellError(result));
-        warn('The package is still usable, the user can double click Start.cmd directly');
-        return;
-    }
+    (function scan(folder) {
 
-    console.log('  Created ' + SHORTCUT_NAME);
+        for(let entry of fs.readdirSync(longPath(folder), { withFileTypes : true })) {
+
+            let full = path.join(folder, entry.name);
+
+            if(entry.isDirectory()) { scan(full); continue; }
+
+            // the runtime is downloaded from nodejs.org and its checksum verified
+            if(entry.name === 'node.exe') continue;
+
+            let content = Buffer.from(fs.readFileSync(longPath(full)).toString('latin1').toLowerCase(), 'latin1');
+
+            if(search.some(term => content.includes(term))) found.push(path.relative(appDir, full));
+
+        }
+
+    })(appDir);
+
+    if(found.length > 0) throw new Error('These files name your account or this computer and must not be published : ' + found.join(', '));
+
+    console.log('  No user or computer name found in the package');
 
 }
 
@@ -1131,7 +1133,7 @@ function printSummary(zipPath, runtime, options) {
     console.log('  Size            ' + formatSize(size));
     console.log('  Node runtime    ' + runtime.version + (runtime.verified ? '  (downloaded and checksum verified)' : '  (copied from this machine)'));
     console.log('  Folder in zip   ' + PACKAGE_FOLDER_NAME);
-    console.log('  Start with      ' + PACKAGE_FOLDER_NAME + '\\Start.cmd  or  ' + PACKAGE_FOLDER_NAME + '\\' + SHORTCUT_NAME);
+    console.log('  Start with      ' + PACKAGE_FOLDER_NAME + '\\Start.cmd');
 
     if(options.keepStaging) console.log('  Staging kept    ' + STAGING_DIR + '  (' + formatSize(directorySize(STAGING_DIR)) + ')');
 
