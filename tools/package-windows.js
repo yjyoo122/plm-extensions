@@ -31,7 +31,8 @@ const { spawnSync} = require('child_process');
 
 //  Connection settings that must be empty in the shipped environment.js. The wizard asks for them on
 //  first start, and none of them may ever leave the machine that builds the package.
-const BLANKED_SETTINGS = ['tenant', 'clientId', 'adminClientId', 'adminClientSecret', 'vaultGateway', 'vaultName'];
+const BLANKED_SETTINGS = ['tenant', 'clientId', 'adminClientId', 'adminClientSecret', 'vaultGateway', 'vaultName',
+                          'monitoringSecret', 'ssaAccountId', 'ssaKeyId', 'ssaPrivateKey'];
 const SHIPPED_REDIRECT = 'http://localhost:8080/callback';
 
 
@@ -528,6 +529,12 @@ function isExcluded(relative, name) {
 
     //  Never ship the maintainer's own tenant connection files, only the template
     if(relative.startsWith('environments/') && (name !== 'template.js')) return true;
+
+    //  The same for the settings of tenant profiles : their workspace ids mean nothing in another tenant
+    if(relative.startsWith('settings/') && (name !== 'custom.js')) return true;
+
+    //  Created by the launcher on each computer, with the paths of that computer
+    if(relative.startsWith('chrome-host/') && (name.endsWith('.json') || name.endsWith('.lnk'))) return true;
 
     //  Private keys and runtime data never ship
     if(relative.startsWith('keys/'))    return true;
