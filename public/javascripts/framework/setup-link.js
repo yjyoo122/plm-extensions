@@ -399,6 +399,9 @@
 
         insertFullscreenButton();
 
+        // the installed version on the landing page opens the list of all versions
+        $('#edition').click(guard('edition', function() { window.open($(this).attr('data-link'), '_blank', 'noopener'); }));
+
         if($('#header-toolbar').length === 0) {
             if($('#setup-link-landing').length === 0) return;
         }

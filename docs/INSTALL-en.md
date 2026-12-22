@@ -78,7 +78,7 @@ Your tenant will refuse a login from an unknown application, so the Client ID mu
 
 ## 5. Step 3 — Unzip and run
 
-1. Download the package `.zip` file.
+1. Download the package `.zip` file from the [latest version](https://github.com/yjyoo122/plm-extensions/releases/latest).
 2. Right-click it → **Extract All…** and extract it anywhere you like. **Your Desktop is fine.**
    Avoid folders synchronised by OneDrive if you can — synchronisation can lock files while the app runs.
 3. Open the extracted folder and double-click **`Start.cmd`**.
@@ -106,7 +106,7 @@ Fill in the form top to bottom:
 | **Tenant** | Just the tenant name, not the full address. For `https://acme.autodeskplm360.net`, enter `acme`. |
 | **Client ID** | Paste the value from Step 1. |
 | **Callback URL** | Leave it at `http://localhost:8080/callback` — it must match the APS application exactly. |
-| **Theme** | `dark` or `light`. You can change this later, or per request by adding `&theme=light` to any URL. |
+| **Theme** | `light`, `dark`, `black`, `blue` or `fusion`. You can change this later, or per request by adding `&theme=light` to any URL. |
 | **Language** | `English`, `日本語 (ja)` or `한국어 (ko)`. This becomes the default for the user interface. |
 
 Then:
@@ -183,6 +183,8 @@ You do **not** need to leave your PC on for colleagues. This server is for you a
 ---
 
 ## 10. Updating to a newer version
+
+To see which version you have, look at **Installed version** on the landing page (version 4 and later). The latest one is always at the top of the [Releases page](https://github.com/yjyoo122/plm-extensions/releases/latest), and the [version history](../CHANGELOG.md#english) tells you what changed.
 
 Your settings live in exactly two files. Keep them and you keep your configuration.
 

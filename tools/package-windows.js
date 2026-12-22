@@ -8,7 +8,7 @@
 //      npm run package:win -- --node=v22.11.0
 //      npm run package:win -- --node=local --keep-staging
 //
-//  The result is dist/PLM-Extensions-<yyyy-mm-dd>-win-x64.zip containing a self-contained folder:
+//  The result is dist/PLM-Extensions-v<version>-<yyyy-mm-dd>-win-x64.zip containing a self-contained folder:
 //  the application, a pre-installed node_modules, an embedded node.exe, Start.cmd and a .lnk shortcut.
 //  The end user never installs Node, never opens a terminal and never runs npm.
 //
@@ -39,6 +39,7 @@ const SHIPPED_REDIRECT = 'http://localhost:8080/callback';
 const REPO_ROOT           = path.resolve(__dirname, '..');
 const TEMPLATE_DIR        = path.join(REPO_ROOT, 'package-template');
 const DIST_DIR            = path.join(REPO_ROOT, 'dist');
+const EDITION             = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'version.json'), 'utf8'));
 const STAGING_DIR         = path.join(DIST_DIR, 'staging');
 const PACKAGE_FOLDER_NAME = 'Fusion Manage UX';
 const SHORTCUT_NAME       = 'Fusion Manage UX.lnk';
@@ -53,7 +54,10 @@ const COPY_ITEMS = [
     { name: 'environment.js', required: true  },
     { name: 'package.json',   required: true  },
     { name: 'settings.js',    required: true  },
+    { name: 'version.json',   required: true  },
     { name: 'README.md',      required: false },
+    { name: 'CHANGELOG.md',   required: false },
+    { name: '.github',        required: false },
     { name: 'bin',            required: true  },
     { name: 'lib',            required: true  },
     { name: 'routes',         required: true  },
@@ -164,7 +168,7 @@ function main() {
 
     createShortcut(appDir);
 
-    let zipPath = path.join(DIST_DIR, 'PLM-Extensions-' + today() + '-win-x64.zip');
+    let zipPath = path.join(DIST_DIR, 'PLM-Extensions-v' + EDITION.version + '-' + today() + '-win-x64.zip');
 
     console.log('  Creating ' + path.basename(zipPath));
     createArchive(STAGING_DIR, zipPath, options.zip);
@@ -668,7 +672,11 @@ function writeLauncherFiles(appDir) {
 
         if(content.charCodeAt(0) === 0xFEFF) content = content.substring(1);
 
+        content = content.replace('{{VERSION}}', 'Version ' + EDITION.version + ' (' + EDITION.date + ')');
         content = content.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n');
+
+        // the read-me contains Japanese and Korean, the byte order mark tells older editors so
+        if(name === 'README-FIRST.txt') content = '\uFEFF' + content;
 
         fs.writeFileSync(longPath(path.join(appDir, name)), content, 'utf8');
 

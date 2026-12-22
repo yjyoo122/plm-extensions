@@ -24,6 +24,8 @@ block body
                     span Chrome Extension
                 .button#setup-link-landing.hidden(title='Open the setup wizard to change tenant or connection settings') Server Settings
                     span#setup-link-name Setup Wizard
+                .button#edition(data-link=edition.releases title='Show all versions on GitHub') Installed version
+                    span(data-i18n-skip)= 'Version ' + edition.version + ' (' + edition.date + ')'
             p#themes 
                 span Select Theme:
                 select#theme-selector.button 

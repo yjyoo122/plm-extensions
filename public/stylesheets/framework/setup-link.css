@@ -27,9 +27,9 @@
 
 /*  ENTRY OF THE LANDING PAGE */
 /* ----------------------------------------------------------------------------- */
-/*  #side-toolbar is a two column grid. This entry is the fifth one and would leave
-    an empty cell next to it, so it spans the full width of the side panel. */
+/*  #side-toolbar is a two column grid. The entry of the wizard shares its row with the
+    installed version. When the wizard is not available the version spans the full width. */
 
-#side-toolbar > #setup-link-landing {
+#side-toolbar > #setup-link-landing.hidden + #edition {
     grid-column : 1 / -1;
 }

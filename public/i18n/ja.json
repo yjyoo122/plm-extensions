@@ -3943,5 +3943,11 @@
     "This application always works on one product. Pick it below - a recently viewed one, or find it by search - and the application opens on it.": "このアプリケーションは、常に1つの製品を対象に動作します。以下から最近表示した製品を選ぶか、検索して製品を選択すると、その製品でアプリケーションが開きます。",
     "Choose the change to analyze": "分析する変更を選択",
     "This application always works on one change order or change request. Pick it below - a recently viewed one, or find it by search - and the application opens on it.": "このアプリケーションは、常に1つの変更オーダーまたは変更リクエストを対象に動作します。以下から最近表示したものを選ぶか、検索して選択すると、その変更でアプリケーションが開きます。",
-    "The workspace this application needs is not set up for your tenant. Open the setup wizard and run Discover workspaces.": "このアプリケーションに必要なワークスペースが、お使いのテナントに設定されていません。セットアップウィザードを開き、[ワークスペースを検出]を実行してください。"
+    "The workspace this application needs is not set up for your tenant. Open the setup wizard and run Discover workspaces.": "このアプリケーションに必要なワークスペースが、お使いのテナントに設定されていません。セットアップウィザードを開き、[ワークスペースを検出]を実行してください。",
+    "Installed version": "インストール済みバージョン",
+    "Show all versions on GitHub": "GitHubですべてのバージョンを表示",
+    "As-Built BOM Editor": "As-Built BOMエディタ",
+    "Specification Editor": "仕様エディタ",
+    "Creates a unique copy of an existing BOM to manage the individual items of an equipment. The given serialized items can be used to manage the whole lifecycle of physical items from production through delivery and scrapping.": "既存のBOMの固有のコピーを作成し、設備の個々のアイテムを管理します。作成されたシリアル管理アイテムを使用して、製造から納入、廃棄までの物理アイテムのライフサイクル全体を管理できます。",
+    "Define a product specification based on structured requirements with ease, enabling precise goals definition for your product development teams": "構造化された要件をもとに製品仕様を簡単に定義し、製品開発チームに明確な目標を示すことができます"
 }

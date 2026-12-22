@@ -78,7 +78,7 @@ English: [INSTALL-en.md](INSTALL-en.md) · 한국어: [INSTALL-ko.md](INSTALL-ko
 
 ## 5. 手順 3 — 展開して起動する
 
-1. パッケージの `.zip` ファイルをダウンロードします。
+1. [最新バージョン](https://github.com/yjyoo122/plm-extensions/releases/latest)のページから、パッケージの `.zip` ファイルをダウンロードします。
 2. 右クリック →［**すべて展開**］で、任意の場所に展開します。**デスクトップで問題ありません。**
    可能であれば OneDrive の同期対象フォルダは避けてください。同期処理が実行中のファイルをロックすることがあります。
 3. 展開したフォルダを開き、**`Start.cmd`** をダブルクリックします。
@@ -106,7 +106,7 @@ English: [INSTALL-en.md](INSTALL-en.md) · 한국어: [INSTALL-ko.md](INSTALL-ko
 | **テナント** | URL 全体ではなく、テナント名だけを入力します。`https://acme.autodeskplm360.net` なら `acme`。 |
 | **クライアント ID** | 手順 1 でコピーした値を貼り付けます。 |
 | **コールバック URL** | `http://localhost:8080/callback` のままにします。APS アプリケーション側と完全に一致している必要があります。 |
-| **テーマ** | `dark`（ダーク）または `light`（ライト）。後から変更できます。個別の URL に `&theme=light` を付けて切り替えることも可能です。 |
+| **テーマ** | `light`、`dark`、`black`、`blue`、`fusion` から選択します。後から変更できます。個別の URL に `&theme=light` を付けて切り替えることも可能です。 |
 | **言語** | `English` / `日本語 (ja)` / `한국어 (ko)`。ユーザ インタフェースの既定言語になります。 |
 
 続いて、次の操作を行います。
@@ -183,6 +183,8 @@ English: [INSTALL-en.md](INSTALL-en.md) · 한국어: [INSTALL-ko.md](INSTALL-ko
 ---
 
 ## 10. 新しいバージョンへの更新
+
+使用中のバージョンは、ランディング ページの**インストール済みバージョン**で確認できます（Version 4 以降）。最新バージョンは [Releases ページ](https://github.com/yjyoo122/plm-extensions/releases/latest)に、変更内容は[バージョン履歴](../CHANGELOG.md#日本語)に掲載しています。
 
 設定は 2 つのファイルにのみ保存されています。この 2 つを引き継げば、設定はそのまま維持できます。
 

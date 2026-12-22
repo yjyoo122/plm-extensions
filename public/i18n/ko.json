@@ -1854,7 +1854,7 @@
     "Only if displayOptions.bomColumnMakeBuy is enabled": "displayOptions.bomColumnMakeBuy가 활성화된 경우에만",
     "Only needed when you use the Vault and Inventor addins of this server. The standard applications never talk to Vault.": "이 서버의 Vault 및 Inventor 애드인을 사용하는 경우에만 필요합니다. 표준 응용프로그램은 Vault에 연결하지 않습니다.",
     "Only the Outstanding Work Report and the User Settings Manager need this, because they read data on behalf of other users. It has to be a second APS app of a server to server type, which issues a Client Secret.": "이 항목은 미처리 작업 보고서와 사용자 설정 관리자에만 필요합니다. 두 유틸리티가 다른 사용자를 대신하여 데이터를 읽기 때문입니다. Client Secret이 발급되는 서버 대 서버 유형의 두 번째 APS 애플리케이션이어야 합니다.",
-    "Open": "열림",
+    "Open": "열기",
     "Open Data Manager in new window": "데이터 관리자를 새 창에서 열기",
     "Open Details Panel to the right for this record": "이 레코드의 상세 정보 패널을 오른쪽에 열기",
     "Open File": "파일 열기",
@@ -3944,5 +3944,11 @@
     "This application always works on one product. Pick it below - a recently viewed one, or find it by search - and the application opens on it.": "이 애플리케이션은 항상 하나의 제품을 대상으로 작동합니다. 아래에서 최근에 본 제품을 선택하거나 검색하여 선택하면 해당 제품으로 애플리케이션이 열립니다.",
     "Choose the change to analyze": "분석할 변경 선택",
     "This application always works on one change order or change request. Pick it below - a recently viewed one, or find it by search - and the application opens on it.": "이 애플리케이션은 항상 하나의 변경 오더 또는 변경 요청을 대상으로 작동합니다. 아래에서 최근에 본 항목을 선택하거나 검색하여 선택하면 해당 변경으로 애플리케이션이 열립니다.",
-    "The workspace this application needs is not set up for your tenant. Open the setup wizard and run Discover workspaces.": "이 애플리케이션에 필요한 작업공간이 테넌트에 설정되어 있지 않습니다. 설정 마법사를 열고 작업공간 검색을 실행하세요."
+    "The workspace this application needs is not set up for your tenant. Open the setup wizard and run Discover workspaces.": "이 애플리케이션에 필요한 작업공간이 테넌트에 설정되어 있지 않습니다. 설정 마법사를 열고 작업공간 검색을 실행하세요.",
+    "Installed version": "설치된 버전",
+    "Show all versions on GitHub": "GitHub에서 모든 버전 보기",
+    "As-Built BOM Editor": "As-Built BOM 편집기",
+    "Specification Editor": "사양 편집기",
+    "Creates a unique copy of an existing BOM to manage the individual items of an equipment. The given serialized items can be used to manage the whole lifecycle of physical items from production through delivery and scrapping.": "기존 BOM의 고유한 사본을 작성하여 설비의 개별 항목을 관리합니다. 작성된 일련번호 관리 항목을 사용하여 생산부터 납품, 폐기까지 물리적 항목의 전체 라이프사이클을 관리할 수 있습니다.",
+    "Define a product specification based on structured requirements with ease, enabling precise goals definition for your product development teams": "구조화된 요구사항을 바탕으로 제품 사양을 손쉽게 정의하여 제품 개발 팀에 명확한 목표를 제시할 수 있습니다"
 }

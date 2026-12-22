@@ -78,7 +78,7 @@ English: [INSTALL-en.md](INSTALL-en.md) · 日本語: [INSTALL-ja.md](INSTALL-ja
 
 ## 5. 3단계 — 압축 풀고 실행하기
 
-1. 패키지 `.zip` 파일을 내려받습니다.
+1. [최신 버전](https://github.com/yjyoo122/plm-extensions/releases/latest) 페이지에서 패키지 `.zip` 파일을 내려받습니다.
 2. 마우스 오른쪽 클릭 → [**압축 풀기**]로 원하는 위치에 풉니다. **바탕 화면도 괜찮습니다.**
    가능하면 OneDrive 동기화 폴더는 피하십시오. 동기화가 실행 중인 파일을 잠글 수 있습니다.
 3. 압축을 푼 폴더에서 **`Start.cmd`** 를 두 번 클릭합니다.
@@ -106,7 +106,7 @@ English: [INSTALL-en.md](INSTALL-en.md) · 日本語: [INSTALL-ja.md](INSTALL-ja
 | **테넌트** | 전체 주소가 아니라 테넌트 이름만 입력합니다. `https://acme.autodeskplm360.net` 이면 `acme`. |
 | **클라이언트 ID** | 1단계에서 복사한 값을 붙여넣습니다. |
 | **콜백 URL** | `http://localhost:8080/callback` 그대로 둡니다. APS 응용프로그램과 완전히 일치해야 합니다. |
-| **테마** | `dark`(어둡게) 또는 `light`(밝게). 나중에 변경할 수 있으며, 개별 URL에 `&theme=light` 를 붙여 전환할 수도 있습니다. |
+| **테마** | `light`, `dark`, `black`, `blue`, `fusion` 중에서 선택합니다. 나중에 변경할 수 있으며, 개별 URL에 `&theme=light` 를 붙여 전환할 수도 있습니다. |
 | **언어** | `English` / `日本語 (ja)` / `한국어 (ko)`. 사용자 인터페이스의 기본 언어가 됩니다. |
 
 이어서 다음을 수행합니다.
@@ -183,6 +183,8 @@ English: [INSTALL-en.md](INSTALL-en.md) · 日本語: [INSTALL-ja.md](INSTALL-ja
 ---
 
 ## 10. 새 버전으로 업데이트
+
+사용 중인 버전은 시작 페이지의 **설치된 버전**에서 확인할 수 있습니다(Version 4부터). 최신 버전은 [Releases 페이지](https://github.com/yjyoo122/plm-extensions/releases/latest)에, 변경 내용은 [버전 기록](../CHANGELOG.md#한국어)에 있습니다.
 
 설정은 두 개의 파일에만 저장됩니다. 이 두 파일만 옮기면 설정이 그대로 유지됩니다.
 

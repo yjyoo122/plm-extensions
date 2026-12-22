@@ -70,6 +70,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.locals.vaultName         = process.env.VAULT_NAME          || environment.vaultName         || '';
     app.locals.vaultViewer       = process.env.VAULT_VIEWER        || environment.vaultViewer       || false;
     app.locals.monitoringSecret  = process.env.MONITORING_SECRET   || environment.monitoringSecret  || '';
+    app.locals.edition           = require('./version.json');
     app.locals.uiLanguage        = process.env.UI_LANGUAGE         || environment.uiLanguage        || '';
     app.locals.tenantLink        = 'https://' + app.locals.tenant + '.autodeskplm360.net';
     app.locals.protocol          = process.env.PROTOCOL || app.locals.redirectUri.split('://')[0];

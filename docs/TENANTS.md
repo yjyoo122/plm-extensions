@@ -1,5 +1,7 @@
 # Working with several tenants
 
+日本語: [TENANTS-ja.md](TENANTS-ja.md) · 한국어: [TENANTS-ko.md](TENANTS-ko.md)
+
 This app normally connects to one Fusion Manage tenant. If you demonstrate to several customers, you
 can set up a **tenant profile** for each of them and pick the one you want every time you start the
 app. No terminal and no hand editing of files is involved.
@@ -73,9 +75,6 @@ the server by hand. `npm start tokyo-demo` also still works and overrides the re
 that one run.
 
 
-If no profile exists at all, nothing is asked and the app starts straight away, exactly as it did
-before this feature existed.
-
 
 ## Workspace ids have to be discovered again for every tenant
 
@@ -90,11 +89,9 @@ skip a workspace whose id is 0. Until you have discovered the ids of the new ten
 applications open with empty lists. To fix that:
 
 1. Save the profile.
-2. Close the console window of the app and start it again.
-3. Pick the new profile in the list.
-4. Open `http://localhost:8080/setup` again, go to step 5, sign in to Autodesk and press
-   **Discover workspaces**.
-5. Go to step 6 and save with **Update the settings this server is running on**.
+2. On the same page, press **Switch to this tenant** next to the new profile and wait for the restart.
+3. Go to step 5, sign in to Autodesk and press **Discover workspaces**.
+4. Go to step 6 and save with **Update the settings this server is running on**.
 
 The one exception: if the profile you are saving is for the very tenant the server is already
 connected to, and you have just run the discovery, the wizard writes those ids into the profile
