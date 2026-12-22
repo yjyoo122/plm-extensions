@@ -9,7 +9,8 @@ This fork adds an outer layer to [dickmans/plm-extensions](https://github.com/di
 | All standard settings | Header buttons for full screen, home and settings (`framework/setup-link.*`) |
 | | Windows package and launcher (`package-template`, `tools/package-windows.js`) |
 | | Start / Stop from the browser (`chrome-host`, `chrome/`) |
-| | Visual add-ons of the MBOM Editor in the customisation slot the original provides (`custom/mbom.js`, `custom/mbom.css`): item picker, Create / Update MBOM label, draggable panel borders |
+| | Visual add-ons of the MBOM Editor in the customisation slot the original provides (`custom/mbom.js`, `custom/mbom.css`): Create / Update MBOM label, draggable panel borders |
+| | Record picker for applications opened without an item, and the Open buttons of the landing page tiles (`framework/item-picker.*`) |
 
 A few original files contain hook-in lines for this layer: `app.js`, `settings.js`, `settings/custom.js`, `views/framework/layout.pug`, `addins.pug`, `landing.pug`, one message in `framework/utils.js`, and the Chrome extension.
 

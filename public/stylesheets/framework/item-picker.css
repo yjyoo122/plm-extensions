@@ -1,0 +1,30 @@
+/*  RECORD PICKER of /javascripts/framework/item-picker.js, laid out like the landing screen of the Product Data Explorer */
+
+#item-picker {
+    --width-picker-list : 420px;
+    --padding-picker-h  : 60px;
+}
+#item-picker-intro {
+    left     : var(--padding-picker-h);
+    position : absolute;
+    right    : var(--padding-picker-h);
+    top      : 32px;
+}
+.item-picker-title {
+    font-size     : 22px;
+    font-weight   : 700;
+    margin-bottom : 8px;
+}
+.item-picker-text {
+    color     : var(--color-gray-500);
+    max-width : 900px;
+}
+#item-picker-recents,
+#item-picker-search {
+    bottom   : 40px;
+    position : absolute;
+    top      : 130px;
+    width    : var(--width-picker-list);
+}
+#item-picker-recents { left : var(--padding-picker-h); }
+#item-picker-search  { left : calc(var(--padding-picker-h) * 2 + var(--width-picker-list)); }

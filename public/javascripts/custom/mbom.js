@@ -10,101 +10,14 @@
     moves or removes BOM rows, or replaces a function of the editor while an item
     is open.
 
-      1. Item picker when the editor is opened without an item
-      2. Save button named after what it is going to do : Create MBOM / Update MBOM
-      3. Panel widths can be changed by dragging the borders
+      1. Save button named after what it is going to do : Create MBOM / Update MBOM
+      2. Panel widths can be changed by dragging the borders
+
+    The item picker shown without an item is in /javascripts/framework/item-picker.js
     ----------------------------------------------------------------------------- */
 
 
-/*  1. ITEM PICKER
-    The editor works on the BOM of one item and is meant to be opened from it
-    (/mbom?wsId=..&dmsId=..). Opened without one - from the start menu, a bookmark or
-    the address bar - its first request runs with an empty link and the page ends in a
-    bare "Error at startup". The editor asks getFeatureSettings for its configuration
-    exactly once at startup; without an item that one call opens the picker instead.   */
-(function() {
-
-    if(typeof window.getURLParameters   !== 'function') return;
-    if(typeof window.getFeatureSettings !== 'function') return;
-
-    let query = new URLSearchParams(document.location.search);
-
-    for(let key of query.keys()) {
-        if(['dmsid', 'link', 'item', 'itemid', 'number', 'partnumber', 'descriptor'].includes(key.toLowerCase())) return;
-    }
-
-    let original = window.getFeatureSettings;
-
-    window.getFeatureSettings = function() {
-        window.getFeatureSettings = original;
-        showItemPicker();
-    };
-
-    function showItemPicker() {
-
-        let wsId = config.workspaceEBOM.workspaceId || common.workspaceIds.items;
-
-        getFeatureSettings('mbom', [], function() {
-
-            $('#main').hide();
-            $('#overlay').hide();
-
-            // Kept visible but inert : without an item there is nothing to save or reset. They are
-            // disabled rather than hidden because the home and settings buttons of the header follow
-            // the visibility of these siblings and would otherwise disappear with them.
-            $('#header-toolbar').children('.button').addClass('disabled');
-
-            let elemScreen = $('<div></div>').attr('id', 'mbom-chooser').addClass('screen').appendTo($('body'));
-            let elemIntro  = $('<div></div>').attr('id', 'mbom-chooser-intro').appendTo(elemScreen);
-
-            $('<div></div>').appendTo(elemIntro).addClass('mbom-chooser-title').text('Choose the item to work on');
-            $('<div></div>').appendTo(elemIntro).addClass('mbom-chooser-text').text('The Manufacturing BOM Editor always works on the bill of materials of one engineering item. Pick it below - a recently viewed item, or find it by search - and the editor opens on it.');
-
-            $('<div></div>').appendTo(elemScreen).attr('id', 'recents').addClass('surface-level-2');
-            $('<div></div>').appendTo(elemScreen).attr('id', 'search' ).addClass('surface-level-2');
-
-            insertRecentItems({
-                headerLabel  : 'Recently Viewed',
-                reload       : true,
-                contentSize  : 'xs',
-                workspacesIn : [ wsId ],
-                onClickItem  : function(elemClicked) { openPickedItem(elemClicked); }
-            });
-
-            insertSearch({
-                autoClick    : false,
-                contentSize  : 'xs',
-                images       : true,
-                limit        : 50,
-                workspaceIds : [ wsId ],
-                onClickItem  : function(elemClicked) { openPickedItem(elemClicked); }
-            });
-
-        });
-
-    }
-
-    // Reopens this page on the item, every other parameter (theme, language, options) is kept
-    function openPickedItem(elemClicked) {
-
-        let path = String(elemClicked.attr('data-link') || '').split('/');
-
-        // /api/v3/workspaces/<wsId>/items/<dmsId>
-        if(path.length < 7) return;
-
-        let url = new URL(document.location.href);
-
-        url.searchParams.set('wsId' , path[4]);
-        url.searchParams.set('dmsId', path[6]);
-
-        document.location.href = url.toString();
-
-    }
-
-})();
-
-
-/*  2. CREATE MBOM / UPDATE MBOM
+/*  1. CREATE MBOM / UPDATE MBOM
     As long as the MBOM has no BOM rows in Fusion Manage, Save writes its first structure;
     afterwards it changes the existing one. The editor keeps the rows the database has in
     data-edges of the MBOM root and updates it while saving, so reading that attribute is
@@ -142,7 +55,7 @@ $(document).ready(function() {
 });
 
 
-/*  3. RESIZABLE PANELS
+/*  2. RESIZABLE PANELS
     Two drag handles :
       - between the middle panel and the MBOM on the right  -> --width-mbom
       - between the 3D viewer and the EBOM in the middle     -> --width-ebom

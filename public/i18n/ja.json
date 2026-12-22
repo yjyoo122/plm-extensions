@@ -3936,5 +3936,12 @@
     "Equipments": "設備",
     "Equipment Services": "設備サービス",
     "Serialized Items": "シリアル管理アイテム",
-    "Equipment Lifecycle Management Workspaces": "設備ライフサイクル管理のワークスペース"
+    "Equipment Lifecycle Management Workspaces": "設備ライフサイクル管理のワークスペース",
+    "Choose the first item to compare": "比較する1つ目のアイテムを選択",
+    "Pick the item below - a recently viewed one, or find it by search. The comparison then opens and lets you choose what to compare it with.": "以下から最近表示したアイテムを選ぶか、検索してアイテムを選択してください。比較画面が開き、比較対象を選択できます。",
+    "Choose the product to work on": "作業対象の製品を選択",
+    "This application always works on one product. Pick it below - a recently viewed one, or find it by search - and the application opens on it.": "このアプリケーションは、常に1つの製品を対象に動作します。以下から最近表示した製品を選ぶか、検索して製品を選択すると、その製品でアプリケーションが開きます。",
+    "Choose the change to analyze": "分析する変更を選択",
+    "This application always works on one change order or change request. Pick it below - a recently viewed one, or find it by search - and the application opens on it.": "このアプリケーションは、常に1つの変更オーダーまたは変更リクエストを対象に動作します。以下から最近表示したものを選ぶか、検索して選択すると、その変更でアプリケーションが開きます。",
+    "The workspace this application needs is not set up for your tenant. Open the setup wizard and run Discover workspaces.": "このアプリケーションに必要なワークスペースが、お使いのテナントに設定されていません。セットアップウィザードを開き、[ワークスペースを検出]を実行してください。"
 }
