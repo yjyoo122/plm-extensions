@@ -1,7 +1,10 @@
 {
   "name": "plm-extensions",
-  "version": "May 2026",
+  "version": "20. November 2026",
   "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node --max-http-header-size=16384 ./bin/www",
     "package:win": "node ./tools/package-windows.js"
@@ -10,14 +13,16 @@
     "agentkeepalive": "*",
     "axios": "*",
     "body-parser": "*",
-    "exceljs": "^4.4.0",
+    "exceljs": "*",
     "express": "*",
     "express-fileupload": "*",
     "express-session": "*",
     "form-data": "*",
+    "jsonwebtoken": "^9.0.3",
     "morgan": "*",
     "pug": "*",
     "serve-favicon": "*",
-    "serve-index": "^1.9.1"
+    "serve-index": "^1.9.1",
+    "uuid": "^14.0.3"
   }
 }

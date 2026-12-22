@@ -1,65 +1,349 @@
+:root {
+
+    --border-h : 18px;
+    --border-v : 12px;
+
+    --height-status-bar    : 32px;
+    --border-status-bar    : 6px;
+    --height-create-dialog : 600px;
+    --width-details        : 600px;
+    --width-tree-minimized : 640px;
+
+    --color-status-success : var(--color-status-green);
+    --color-status-failure : var(--color-status-red);
+    --color-status-pending : var(--color-status-yellow);
+    --color-status-missing : var(--color-gray-500);
+    /* --color-status-missing : #2e3440; */
+
+}
+
+
+.tree-first-col { max-width : unset !important; }
+.item.with-tabs.no-sub-title > .panel-tabs    { top: 44px; }
+.item.with-tabs.no-sub-title > .panel-content { top: 78px; }
+
+
+
 /* MASTER LAYOUT */
 /* ----------------------------------------------------------------------------- */
-:root {
-    --width-panel   : 400px;
-    --padding-panel : 25px;
+#tree {
+    border-width : var(--border-v) var(--border-h) 0px;
+    top    : 0px;
+    right  : calc(var(--width-details ) + (2 * var(--border-h)));
+    bottom : calc(var(--height-status-bar ) + calc(1 * var(--border-status-bar)) + (2 * var(--border-v)));
+    left   : 0px;
 }
-#matrix {
-    /* border-right : 4px solid var(--color-gray-100); */
-    position : absolute;
-    padding-right : var(--padding-panel);
-    top : var(--padding-panel);
-    right : calc((2 * var(--padding-panel)) + var(--width-panel));
-    bottom : var(--padding-panel);
-    left : var(--padding-panel);
-    width : calc(100% - (2 * var(--padding-panel)));
+#details { 
+    border-width : var(--border-v) var(--border-h); 
+    width : var(--width-details); 
 }
-#details {
-    top    : var(--padding-panel);
-    right  : var(--padding-panel);
-    bottom : var(--padding-panel);
-    width  : var(--width-panel);
-    left : 100%;
+#status-bar { 
+    border-width : 0px var(--border-h) calc(var(--border-status-bar) / 2); 
+    height : calc(var(--height-status-bar) + var(--border-status-bar)); 
+    bottom : var(--border-v );
+    right  : calc(var(--width-details ) + (2 * var(--border-h)));
 }
-#viewer {
-    height : var(--height-viewer);
-    position : absolute;
-    top : 70px;
-    left : 0px;
-    right : 0px;
+#tree-table { width : unset; }
+th.tree-first-col {
+    max-height : 68px;
+    min-height : 68px;
+    height     : 68px !important;
 }
 
-/* .with-panel #matrix  */
-.with-panel #matrix { width : calc(100% - var(--width-panel) - (2 * var(--padding-panel))); }
-/* .with-panel #details { display : block !important; } */
-.with-panel #details { left : unset; }
-.matrix-head {
-    font-size : 18px;
-    font-weight : 800;
-    padding : 16px 24px;
-    border-bottom : 2px solid black;
-}
-.matrix-titles {
-    background : var(--color-gray-100);
-}
-#main {
-    overflow-y : auto;
-}
+.no-details #tree,
+.no-details #status-bar { right : 0px; }
+.no-details #details { right : calc(-1px - var(--width-details) - (2 * var(--border-h))); }
 
-/* matrix */
+.details-maximized #tree,
+.details-maximized #status-bar { right : calc(100% - var(--width-tree-minimized)); }
+.details-maximized #details { left : var(--width-tree-minimized); width : unset; }
+.details-maximized #tree-controls { display : none; }
+
+ 
+
+/* TABLE BUTTONS */
 /* ----------------------------------------------------------------------------- */
-#matrix tr {
+#tree-open-selected { order : -10; }
+#tree-deselect-all  { order :  -8; }
+#tree-select-all    { order :  -6; }
+#tree-search-input  { min-width : 64px; }
+table .button.icon {
+    font-size   : 16px;
+    line-height : 20px;
+    max-height  : 20px;
+    min-height  : 20px;
+    height      : 20px;
+    max-width   : 20px;
+    min-width   : 20px;
+    width       : 20px;
+}
+
+
+/* TREE COLUMNS */
+/* ----------------------------------------------------------------------------- */
+.surface-level-1 > .tree-table .node td {
+    background : var(--color-surface-level-3); 
+}
+.failure > .tree-color { background : var(--color-status-failure) !important; }
+.missing > .tree-color { background : var(--color-status-missing) !important; }
+.pending > .tree-color { background : var(--color-status-pending) !important; }
+.success > .tree-color { background : var(--color-status-success) !important; }
+.partial > .tree-color { background : var(--color-status-success) !important; }
+.tree-column-revision { 
+    text-align : right;
+    max-width  : 72px;
+    min-width  : 72px;
+    width      : 72px;
+}
+
+
+/* TOOLBAR */
+/* ----------------------------------------------------------------------------- */
+.with-details .with-dynamic-label { 
+    font-size     : 0px;
+    padding-left  : 6px;
+    padding-right : 6px;
+    max-width     : 24px;
+    min-width     : 24px;
+    width         : 24px;
+}
+
+
+/* LATEST RESULT COLUMN */
+/* ----------------------------------------------------------------------------- */
+.matrix-column-latest {
+    padding-right : 6px !important;
+    max-width     : 128px;
+    min-width     : 128px;
+    width         : 128px;
+}
+.leaf.failure > .matrix-column-latest { background : var(--color-status-failure) !important; }
+.leaf.missing > .matrix-column-latest { background : var(--color-status-missing) !important; }
+.leaf.pending > .matrix-column-latest { background : var(--color-status-pending) !important; }
+.leaf.success > .matrix-column-latest { background : var(--color-status-success) !important; }
+.leaf.partial > .matrix-column-latest { background : var(--color-status-success) !important; }
+.matrix-column-latest .matrix-cell-content {
+    gap : 8px;
+    justify-content : space-between;
+}
+.matrix-column-latest .matrix-latest-label {
+    overflow      : hidden;
+    text-overflow : ellipsis;
+    white-space   : nowrap;
+}
+.matrix-column-latest .button {
+    margin-top  : 5px;
+    font-size   : 12px;
+    font-weight : 800;
+    line-height : 20px;
+    max-height  : 20px;
+    min-height  : 20px;
+    height      : 20px;
+    padding     : 0px;
+    max-width   : 32px;
+    min-width   : 32px;
+    width       : 32px;
+
+}
+.panel-content.xxs .matrix-column-latest .button { margin-top : 2px; font-size : 10px; line-height : 16px; max-height : 16px; min-height : 16px; height : 16px; }
+.panel-content.xs  .matrix-column-latest .button { margin-top : 2px; }
+.missing .matrix-column-latest .button { display : none; }
+
+
+
+/* MATRIX SEPARATOR COLUMN */
+/* ----------------------------------------------------------------------------- */
+.matrix-column-separator {
+    padding   : 0px !important;
+    max-width : 10px;
+    min-width : 10px;
+    width     : 10px;
+
+}
+.surface-level-1 > .tree-table th.matrix-column-separator,
+.surface-level-1 > .tree-table td.matrix-column-separator {
+    background : none;
+} 
+
+
+
+
+
+/* MATRIX COLUMNS */
+/* ----------------------------------------------------------------------------- */
+.matrix-column {
+    border-left : 1px solid var(--color-surface-level-1);
+    max-width   : 104px;
+    min-width   : 104px;
+    width       : 104px;
+}
+.matrix-column.min {
+    max-width : 22px;
+    min-width : 22px;
+    width     : 22px;
+}
+
+
+
+/* MATRIX COLUMNS HEADERS */
+/* ----------------------------------------------------------------------------- */
+.panel-content.m thead th.matrix-column {
+    padding-left  : 10px;
+    padding-right : 10px;
+}
+th.matrix-column:hover {
+    background : var(--color-surface-level-4);
+}
+.matrix-head { 
+    cursor         : pointer;
+    display        : flex;
+    font-size      : 12px;
+    font-weight    : normal;
+    gap            : 4px;
+    line-height    : 16px;
+    padding-top    : 10px;
+    padding-bottom : 10px;
+    justify-content: space-between;
+}
+.matrix-head-title {
+    font-weight : 800;
+}
+.matrix-head-actions {
+    display : flex;
+    gap     : 2px;
+    height  : 48px;
+    flex-direction : column;
+}
+.matrix-unhide-column { display : none;  }
+th.matrix-column.min .matrix-unhide-column { display : block; }
+th.matrix-column.min .matrix-head-labels,
+th.matrix-column.min .matrix-hide-column { display : none; }
+
+
+
+/* MATRIX COLUMNS CELLS */
+/* ----------------------------------------------------------------------------- */
+.matrix-column-actions {
+    max-width : 22px;
+    min-width : 22px;
+    width     : 22px;
+}
+.matrix-column-actions .button {
+    font-size   : 16px !important;
+    line-height : 20px !important;
+    max-height  : 20px;
+    min-height  : 20px;
+    height      : 20px;
+    max-width   : 20px;
+    min-width   : 20px;
+    width       : 20px;
+}
+
+.matrix-cell-content { 
+    display : flex; 
+    gap     : 6px;
+}
+
+.matrix-cell-icon {
+    font-size   : 28px;
+    line-height : 28px;
+    height      : 30px;
+}
+.min .matrix-cell-icon { 
+    max-width  : 22px;
+    min-width  : 22px;
+    width      : 22px;
+    text-align : center;
+}
+.panel-content.xxs .matrix-cell-icon { font-size : 18px; line-height : 18px; height : 20px; }
+.panel-content.xs  .matrix-cell-icon { font-size : 18px; line-height : 24px; height : 26px; }
+
+
+
+.matrix-cell.failure .matrix-cell-icon { color : var(--color-status-failure) !important; }
+.matrix-cell.pending .matrix-cell-icon { color : var(--color-status-pending) !important; }
+.matrix-cell.success .matrix-cell-icon { color : var(--color-status-success) !important; }
+.matrix-cell.partial .matrix-cell-icon { color : var(--color-status-success) !important; }
+.matrix-cell-label { 
+    font-size : 12px;
+    opacity   : 0.7; 
+}
+.matrix-column.min .matrix-cell-label {
+    display : none;
+}
+.button.matrix-cell-action {
+    display     : none;
+    font-size   : 12px;
+    line-height : 20px;
+    max-height  : 20px;
+    min-height  : 20px;
+    height      : 20px;
+    padding     : 0px 12px;
+    max-width   : calc(100% - 26px);
+    min-width   : calc(100% - 26px);
+    width       : calc(100% - 26px);
+}
+
+body.edit-mode .matrix-cell:hover .button.matrix-cell-action {
+    display : block;
+}
+.matrix-status-connected    .matrix-cell-action-add    { display : none !important; }
+.matrix-status-disconnected .matrix-cell-action-remove { display : none !important; }
+
+.edit-mode .matrix-column-editable:hover .matrix-cell-content .matrix-cell-icon,
+.edit-mode .matrix-column-editable:hover .matrix-cell-content .matrix-cell-label {
+    display : none;
+}
+.edit-mode .matrix-column-editable:hover .button.matrix-cell-action {
+    display     : block;
+} 
+
+
+/* MATRIX STATUS BAR */
+/* ----------------------------------------------------------------------------- */
+#status-bar {
+    display : flex;
+    gap     : 4px;
+}
+#status-bar > div {
+    border-bottom : var(--border-status-bar) solid transparent;
+    cursor        : pointer;
+    display       : flex;
+    flex-grow     : 1;
+    font-size     : 12px;
+    gap           : 10px;
+    height        : var(--height-status-bar);
+    min-height    : var(--height-status-bar);
+    line-height   : var(--height-status-bar);
+    padding       : 0px;
+    text-align    : center;
+    transition    : all 0.25s ease;
+    justify-content : center;
+}
+#status-bar > div > * {
     cursor : pointer;
 }
-#matrix tr:hover td {
-    background : var(--color-hover-background) !important;
+.status-bar-counter { font-weight : 800; }
+#status-bar-failure { border-bottom-color : var(--color-status-failure) !important; }
+#status-bar-missing { border-bottom-color : var(--color-status-missing) !important; }
+#status-bar-pending { border-bottom-color : var(--color-status-pending) !important; }
+#status-bar-success { border-bottom-color : var(--color-status-success) !important; }
+
+#status-bar > .selected,
+#status-bar > .selected:hover {
+    background : var(--color-blue-500);
+    color      : white;
 }
-#matrix tr.selected td {
-    background   : var(--color-selected) !important;
-    border-color : var(--color-selected-border);
+
+.blue-theme #status-bar > .selected,
+.blue-theme #status-bar > .selected:hover {
+    color : var(--color-blue-500);
 }
-/* DETAILS */
+
+
+/* CREATE DIALOG */
 /* ----------------------------------------------------------------------------- */
-/* #details {
-    display : none;
-} */
+#create {
+    height : var(--height-create-dialog);
+    top    : calc(40% - (var(--height-create-dialog) / 2));
+}

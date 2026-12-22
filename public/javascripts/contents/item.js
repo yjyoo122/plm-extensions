@@ -273,60 +273,39 @@ function insertCreate(workspaceNames, workspaceIds, params) {
     if(isBlank(workspaceNames) && isBlank(workspaceIds)) return;
     if(isBlank(workspaceNames)) workspaceNames = [];
     if(isBlank(workspaceIds)) workspaceIds = [];
-    if(isBlank(params)) params = {};
 
-    let id = isBlank(params.id) ? 'create' : params.id;
+    if(!Array.isArray(workspaceNames)) workspaceNames = workspaceNames.split(',');
+    if(!Array.isArray(workspaceIds  )) workspaceIds   =   workspaceIds.split(',');
+
+    const id = getPanelSettings('insertCreate', params); 
+
+    genPanelElements(id);
     
-    settings[id] = getPanelSettings('', params, {
-        headerLabel  : 'Create New',
-        layout       : 'normal',
-        showInDialog : false
-    }, [
-        [ 'hideComputed'        , true  ],
-        [ 'hideReadOnly'        , false ],
-        [ 'hideSections'        , false ],
-        [ 'picklistLimit'       , 10    ],
-        [ 'picklistShortcuts'   , true  ],
-        [ 'requiredFieldsOnly'  , false ],
-        [ 'firstSectionOnly'    , false ],
-        [ 'toggles'             , false ],
-        [ 'sectionsIn'          , [] ],
-        [ 'sectionsEx'          , [] ],
-        [ 'sectionsOrder'       , [] ],
-        [ 'fieldValues'         , [] ],
-        [ 'contextId'           , null ],
-        [ 'contextItem'         , null ],
-        [ 'contextItems'        , [] ],
-        [ 'contextItemField'    , null ],
-        [ 'contextItemsField'   , null ],
-        [ 'contextItemFields'   , [] ],
-        [ 'viewerImageFields'   , [] ],
-        [ 'createButtonTitle'   , '' ],
-        [ 'cancelButton'        , true ],
-        [ 'cancelButtonIcon'    , '' ],
-        [ 'cancelButtonLabel'   , 'Cancel' ],
-        [ 'cancelButtonTitle'   , '' ],
-        [ 'performTransition'   , '' ],
-        [ 'getDetails'          , false ],
-        [ 'onClickCancel'       , function(id) { } ],
-        [ 'afterCreation'       , function(id, link, data, contextId) { console.log('New item link : ' + link ); } ]
-    ]);
+    // settings[id] = getPanelSettings('insertCreate', params, {}, [
+    //     [ 'fieldValues'         , [] ],
+    //     [ 'contextId'           , null ],
+    //     [ 'contextItem'         , null ],
+    //     [ 'contextItems'        , [] ],
+    //     [ 'contextItemField'    , null ],
+    //     [ 'contextItemsField'   , null ],
+    //     [ 'contextItemFields'   , [] ],
+    // ]);
 
-    settings[id].wsId     = '';
-    settings[id].editable = true;
-    settings[id].derived  = [];
-    settings[id].load     = function() { insertCreateData(id); }
+    settings[id].wsId           = '';
+    settings[id].editable       = true;
+    settings[id].derived        = [];
+    settings[id].onClickCancel  = params.onClickCancel || function(id) { };
+    settings[id].afterCreation  = params.afterCreation || function(id, link, data, contextPanelId) { };
 
-    genPanelTop   (id, 'create');
-    genPanelHeader(id);
     genPanelToggleButtons(id, function() {
         $('#' + id + '-content').find('.section.collapsed').click();
     }, function() {
         $('#' + id + '-content').find('.section.expanded').click();
     });
-    genPanelResizeButton(id);
-    genPanelReloadButton(id);
-    genPanelContents    (id).addClass(settings[id].layout).addClass('sections');
+
+    $('#' + id + '-content').addClass(settings[id].layout).addClass('sections');
+
+    genPanelFooterMessage(id);
 
     if(settings[id].cancelButton) {
         genPanelFooterActionButton(id, 'cancel', {
@@ -361,15 +340,15 @@ function insertCreate(workspaceNames, workspaceIds, params) {
         submitCreate(settings[id].wsId, settings[id].sections, $('#' + id + '-content'), settings[id], function(response) {
 
             $('#' + id + '-processing').hide();
-            $('#' + id + '-actions').show();
-            $('#' + id + '-content').show();
-            $('#' + id + '-footer').show();
+            $('#' + id + '-actions'   ).show();
+            $('#' + id + '-content'   ).show();
+            $('#' + id + '-footer'    ).show();
 
-            if(!isBlank(response.link)) {
-
-                insertCreateAfterCreation(id, response.link);
-                settings[id].afterCreation(id, response.link, response.data, settings[id].contextId);
-
+            if(response !== null) {
+                if(!isBlank(response.link)) {
+                    insertCreateAfterCreation(id, response.link);
+                    settings[id].afterCreation(id, response.link, response.data, settings[id].contextPanelId);
+                }
             }
 
         });
@@ -387,10 +366,10 @@ function insertCreate(workspaceNames, workspaceIds, params) {
 
             if(workspaceNames.length === 1) {
 
-                for(let workspace of workspaces) {
+                for(let workspace of workspaceNames) {
                     for(let result of response.data.items) {
                         if(result.title.toLowerCase() === workspace.toLowerCase()) {
-                            settings[id].wsId = [ result.link.split('/')[4] ];
+                            settings[id].wsId = result.link.split('/')[4];
                             settings[id].load();
                         }
                     }
@@ -460,15 +439,15 @@ function insertCreateData(id) {
         $.get('/plm/fields'  , { wsId : settings[id].wsId, useCache : settings[id].useCache } )
     ]
 
-    for(let contextItem of settings[id].contextItems) {
+    for(let contextItem of settings[id].createContextItems) {
         if(typeof contextItem === 'string') {
             requests.push($.get('/plm/details', { link : contextItem }));
         }
     }
 
-    if(!isBlank(settings[id].contextItem)) {
-        if(typeof settings[id].contextItem === 'string') {
-            requests.push($.get('/plm/details', { link : settings[id].contextItem }));
+    if(!isBlank(settings[id].createContextItem)) {
+        if(typeof settings[id].createContextItem === 'string') {
+            requests.push($.get('/plm/details', { link : settings[id].createContextItem }));
         }
     }
 
@@ -477,7 +456,7 @@ function insertCreateData(id) {
         requests.push($.get('/plm/recent'));
     }
     
-    if(!isBlank(settings[id].performTransition)) {
+    if(!isBlank(settings[id].createPerformTransition)) {
         requests.push($.get('/plm/workspace-workflow-transitions', { wsId : settings[id].wsId }));
     }
 
@@ -503,9 +482,9 @@ function insertCreateData(id) {
             
         }
 
-        if(!isBlank(settings[id].performTransition)) {
+        if(!isBlank(settings[id].createPerformTransition)) {
             for(let transition of transitions) {
-                if(transition.customLabel === settings[id].performTransition) {
+                if(transition.customLabel === settings[id].createPerformTransition) {
                     settings[id].transition = transition.__self__;
                     break;
                 }
@@ -516,29 +495,29 @@ function insertCreateData(id) {
 
         insertDetailsFields(id, responses[0].data, responses[1].data, null, settings[id], bookmarks, recents, function() {
 
-            if(settings[id].contextItems.length > 0) {
+            if(settings[id].createContextItems.length > 0) {
 
                 let index = 0;
 
-                if(settings[id].contextItems.length === settings[id].contextItemFields.length) {
+                if(settings[id].createContextItems.length === settings[id].createContextItemFields.length) {
 
-                    for(let contextItemField of settings[id].contextItemFields) {
-                        settings[id].fieldValues.push({
+                    for(let contextItemField of settings[id].createContextItemFields) {
+                        settings[id].createFieldValues.push({
                             fieldId      : contextItemField,
-                            value        : settings[id].contextItems[index],
+                            value        : settings[id].createContextItems[index],
                             displayValue : responses[2 + index++].data.title
                         });
                     }
 
-                } if(!isBlank(settings[id].contextItemsField)) {
+                } if(!isBlank(settings[id].createContextItemsField)) {
 
                     let fieldValue = {
-                        fieldId      : settings[id].contextItemsField,
+                        fieldId      : settings[id].createContextItemsField,
                         value        : [],
                         displayValue : []
                     }
 
-                    for(let contextItem of settings[id].contextItems) {
+                    for(let contextItem of settings[id].createContextItems) {
                         if(typeof contextItem === 'string') {
                             fieldValue.value.push(contextItem),
                             fieldValue.displayValue.push(responses[2 + index++].data.title)
@@ -548,37 +527,37 @@ function insertCreateData(id) {
                         }
                     }
 
-                    settings[id].fieldValues.push(fieldValue);
+                    settings[id].createFieldValues.push(fieldValue);
 
                 }
             }
 
-            if(!isBlank(settings[id].contextItem)) {
+            if(!isBlank(settings[id].createContextItem)) {
 
-                if(!isBlank(settings[id].contextItemField)) {
+                if(!isBlank(settings[id].createContextItemField)) {
 
-                    let response = getResponseFromResponses(responses, '/plm/details', settings[id].contextItem);
+                    let response = getResponseFromResponses(responses, '/plm/details', settings[id].createContextItem);
 
-                    settings[id].fieldValues.push({
-                        fieldId      : settings[id].contextItemField,
-                        value        : settings[id].contextItem,
+                    settings[id].createFieldValues.push({
+                        fieldId      : settings[id].createContextItemField,
+                        value        : settings[id].createContextItem,
                         displayValue : response.data.title
                     });
 
                 }
 
-                // for(let contextItemField of settings[id].contextItemFields) {
-                //     settings[id].fieldValues.push({
+                // for(let contextItemField of settings[id].createContextItemFields) {
+                //     settings[id].createFieldValues.push({
                 //         fieldId      : contextItemField,
-                //         value        : settings[id].contextItem,
+                //         value        : settings[id].createContextItem,
                 //         displayValue : responses[2].data.title
                 //     });
                 // }
 
             }
             
-            for(let viewerImageField of settings[id].viewerImageFields) {
-                settings[id].fieldValues.push({
+            for(let viewerImageField of settings[id].createViewerImageFields) {
+                settings[id].createFieldValues.push({
                     fieldId      : viewerImageField,
                     viewerImage  : 'viewer-markup-image'
                 });
@@ -594,7 +573,7 @@ function insertCreateData(id) {
 }
 function insertCreateDataSetFieldValues(id) {
 
-    if(isBlank(settings[id].fieldValues)) return;
+    if(isBlank(settings[id].createFieldValues)) return;
 
     $('#' + id + '-content').find('.field-value').each(function() {
 
@@ -603,7 +582,7 @@ function insertCreateDataSetFieldValues(id) {
 
         if(!isBlank(fieldId)) {
 
-            for(let fieldValue of settings[id].fieldValues) {
+            for(let fieldValue of settings[id].createFieldValues) {
 
                 if(fieldValue.fieldId === fieldId) {
 
@@ -694,7 +673,7 @@ function submitCreate(wsIdNew, sections, elemParent, settings, callback) {
     if(!validateForm(elemParent)) {
     
         showErrorMessage('Error', 'Field validations do not permit creation');
-        callback();
+        callback(null);
     
     } else {
 
@@ -935,7 +914,10 @@ function getFieldValue(elemField) {
 
         case 'buom':
         case 'single-select':
-            result.value  = elemField.find('.picklist-input').first().attr('data-value');
+            if(elemField.hasClass('field-readonly')) {
+                result.value    = elemField.attr('data-value');
+                result.display  = elemField.attr('data-display');
+            } else result.value = elemField.find('.picklist-input').first().attr('data-value');
             result.lookup = { link : result.value }
             if(typeof result.value === 'undefined') {
                 result.value  = null;
@@ -1129,36 +1111,17 @@ function clearAllFormFields(id) {
 // Insert Item Details
 function insertDetails(link, params, data) {
 
-    if(isBlank(link  )) return;
-    if(isBlank(params)) params = {};
-    if(isBlank(data  )) data   = {};
+    if(isBlank(link)) return;
+    if(isBlank(data)) data   = {};
 
-    let id = isBlank(params.id) ? 'details' : params.id;
+    params = params || {};
+
+    const id = getPanelSettings('insertDetails', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Details',
-        layout      : 'normal'
-    }, [
-        [ 'bookmark'           , false ],
-        [ 'cloneable'          , false ],
-        [ 'cloneDialog'        , false ],
-        [ 'expandSections'     , []    ],
-        [ 'hideComputed'       , false ],
-        [ 'hideLabels'         , false ],
-        [ 'hideReadOnly'       , false ],
-        [ 'hideSections'       , false ],
-        [ 'picklistLimit'      , 10    ],
-        [ 'picklistShortcuts'  , true  ],
-        [ 'requiredFieldsOnly' , false ],
-        [ 'saveButtonLabel'    , 'Save'],
-        [ 'suppressLinks'      , false ],
-        [ 'toggles'            , false ],
-        [ 'workflowActions'    , false ],
-        [ 'sectionsIn'         , [] ],
-        [ 'sectionsEx'         , [] ],
-        [ 'sectionsOrder'      , [] ],
-        [ 'afterCloning'       , function(id, link) { console.log('New item link : ' + link ); } ]
-    ]);
+    genPanelElements(id);
+
+    settings[id].isComponent = params.isComponent ?? data.isComponent ?? false;
+    settings[id].modelId     = params.modelId     ?? data.modelId     ?? '';
 
     settings[id].sections    = data.sections    || [];
     settings[id].fields      = data.fields      || [];
@@ -1166,23 +1129,27 @@ function insertDetails(link, params, data) {
     settings[id].picklists   = data.picklists   || [];
     settings[id].load        = function() { insertDetailsData(id); }
 
-    genPanelTop            (id, 'details');
-    genPanelHeader         (id);
-    genPanelToggleButtons  (id, function() {
+    if(settings[id].isComponent) {
+        settings[id].cloneable         = false;
+        settings[id].picklistShortcuts = false;
+    }
+
+    genPanelToggleButtons(id, function() {
         $('#' + id + '-content').find('.section.collapsed').click();
     }, function() {
         $('#' + id + '-content').find('.section.expanded').click();
     });
-    genPanelBookmarkButton (id);
-    genPanelCloneButton    (id);
-    genPanelOpenInPLMButton(id);
-    genPanelWorkflowActions(id);
-    genPanelSearchInput    (id);
-    genPanelResizeButton   (id);
-    genPanelReloadButton   (id);
-    genPanelContents       (id).addClass(settings[id].layout).addClass('sections');
 
-    if(settings[id].cloneDialog) {
+    // genPanelCloneButton    (id);
+    // genPanelWorkflowActions(id);
+
+    const elemContent = $('#' + id + '-content');
+
+    elemContent.addClass('sections');
+
+    if(settings[id].narrowPanel) elemContent.addClass('narrow');
+
+    if(settings[id].showAsCloneDialog) {
 
         genPanelFooterActionButton(id, 'clone-cancel', {
             label   : 'Cancel',
@@ -1238,9 +1205,11 @@ function insertDetailsData(id) {
     let requestor = 'item.js | insertDetailsData()';
 
     let params = { 
-        link      : settings[id].link, 
-        timestamp : settings[id].timestamp,
-        requestor : requestor
+        link        : settings[id].link, 
+        isComponent : settings[id].isComponent, 
+        modelId     : settings[id].modelId, 
+        timestamp   : settings[id].timestamp,
+        requestor   : requestor
     }
 
     let requests = [ $.get('/plm/details', params) ];
@@ -1265,7 +1234,7 @@ function insertDetailsData(id) {
         if(settings[id].fields.length   === 0) settings[id].fields   = getResponseFromResponses(responses, '/plm/fields'  , settings[id].link).data;
 
         settings[id].descriptor = responses[0].data.title;
-        
+
         if(responses[0].data.hasOwnProperty('version')) {
             settings[id].descriptor = responses[0].data.title + ' ' + responses[0].data.version;
         }
@@ -1275,9 +1244,9 @@ function insertDetailsData(id) {
 
         if(settings[id].workflowActions) {
             insertWorkflowActions(settings[id].link, {
-                id : id + '-workflow-actions',
+                id          : id + '-workflow-actions',
                 hideIfEmpty : true,
-                onComplete : function() { settings[id].load() }
+                onComplete  : function() { settings[id].load() }
             });
         }
 
@@ -1308,11 +1277,11 @@ function insertDetailsFields(id, sections, fields, data, panelSettings, bookmark
     if(isBlank(panelSettings)) panelSettings = settings[id]          || {};
 
     let elemContent = $('#' + id + '-content');
-    let sectionsIn  = panelSettings.sectionsIn || [];
-    let sectionsEx  = panelSettings.sectionsEx || [];
-    let fieldsIn    = panelSettings.fieldsIn   || [];
-    let fieldsEx    = panelSettings.fieldsEx   || [];
-    let fieldValues = (isBlank(panelSettings.fieldValues)) ? [] : panelSettings.fieldValues;
+    let sectionsIn  = panelSettings.sectionsIn  || [];
+    let sectionsEx  = panelSettings.sectionsEx  || [];
+    let fieldsIn    = panelSettings.fieldsIn    || [];
+    let fieldsEx    = panelSettings.fieldsEx    || [];
+    let fieldValues = panelSettings.fieldValues || panelSettings.createFieldValues || [];
 
     elemContent.scrollTop();
     panelSettings.derived = [];
@@ -1468,10 +1437,12 @@ function insertDetailsFields(id, sections, fields, data, panelSettings, bookmark
 
             if(!panelSettings.hideSections) {
 
-                for(let cacheSection of cacheSections) {
-                    if(cacheSection.link === id + section.__self__) {
-                        isNew     = false;
-                        className = cacheSection.className;
+                if(panelSettings.saveSectionsToggle) {
+                    for(let cacheSection of cacheSections) {
+                        if(cacheSection.link === id + section.__self__) {
+                            isNew     = false;
+                            className = cacheSection.className;
+                        }
                     }
                 }
 
@@ -1517,6 +1488,7 @@ function insertDetailsFields(id, sections, fields, data, panelSettings, bookmark
             let elemFields = $('<div></div>').appendTo(elemContent)
                 .addClass('section-fields')
                 .attr('data-id', sectionId);
+
 
             if(className !== 'expanded') elemFields.toggle();
 
@@ -1570,7 +1542,8 @@ function insertDetailsFields(id, sections, fields, data, panelSettings, bookmark
                                     }
 
                                     let elemField = insertDetailsField(wsField, data, elemFields, panelSettings, sectionLock, bookmarks, recents, picklistsData);
-                                        elemField.find('.field-value').addClass('field-classification');
+
+                                    if(typeof elemField !== 'undefined') elemField.find('.field-value').addClass('field-classification');
 
                                 }
                             }
@@ -1609,6 +1582,18 @@ function insertDetailsFields(id, sections, fields, data, panelSettings, bookmark
                                 }
                             }
                         }
+                    } else if(sectionField.type === 'MDM') {
+                        insertDetailsField({
+                            urn          : '.' + sectionField.id,
+                            name         : sectionField.name,
+                            hasValue     : false,
+                            visible      : (!sectionField.isHidden),
+                            editability  : (sectionField.isReadOnly) ? 'NEVER' : 'ALWAYS',
+                            formulaField : false,
+                            type         : { title : 'Single Line Text', link : '/-' },
+                            unitOfMeasure : null
+                        }, data, elemFields, panelSettings, false, false, false, picklistsData);
+                        included = true;
                     } else {
                         for(let wsField of fields) {
                             if(wsField.urn === sectionField.urn) {
@@ -1689,7 +1674,7 @@ function getFieldsPicklistsData(id, fields, callback) {
         if(settings[id].picklists.length > 0) { callback(settings[id].picklists); return; }
     }
 
-    if(isBlank(settings[id].contextItemFields)) settings[id].contextItemFields = [];
+    if(isBlank(settings[id].createContextItemFields)) settings[id].createContextItemFields = [];
     if(isBlank(settings[id].fieldsIn         )) settings[id].fieldsIn          = [];
     if(isBlank(settings[id].fieldsEx         )) settings[id].fieldsEx          = [];
 
@@ -1702,8 +1687,8 @@ function getFieldsPicklistsData(id, fields, callback) {
         let fieldId   = field.urn.split('.').pop();
         let fieldName = field.name;
 
-        if(fieldId !== settings[id].contextItemField) {
-            if(!settings[id].contextItemFields.includes(fieldId)) {
+        if(fieldId !== settings[id].createContextItemField) {
+            if(!settings[id].createContextItemFields.includes(fieldId)) {
                 if(field.visibility !== 'NEVER') {
                     if(field.editability !== 'NEVER') {
                         if(isBlank(field.visible)) field.visible = true;
@@ -1804,6 +1789,8 @@ function getAllVisibleSectionsFieldIDs(sections) {
                             }
                         }
                     }
+                } else if(field.type === 'MDM') {
+                    newSection.fields.push(field.name);
                 } else {
                     let fieldId = field.urn.split('.').pop();
                     newSection.fields.push(fieldId);
@@ -1851,8 +1838,6 @@ function insertDetailsField(field, data, elemFields, settings, sectionLock, book
         if(field.formulaField  && hideComputed) return;
     }
 
-
-
     // let value    = null;
     // let urn      = field.urn.split('.');
     // let fieldId  = urn[urn.length - 1];
@@ -1877,14 +1862,16 @@ function insertDetailsField(field, data, elemFields, settings, sectionLock, book
     if(!hideLabels) $('<div></div>').appendTo(elemField).addClass('field-label').html(field.name);
 
     if(!isBlank(data)) {
-        for(let nextSection of data.sections) {
-            for(let itemField of nextSection.fields) {
-                if(itemField.hasOwnProperty('urn')) {
-                    let urn = itemField.urn.split('.');
-                    let itemFieldId = urn[urn.length - 1];
-                    if(field.id === itemFieldId) {
-                        // value = itemField.value;
-                        break;
+        if(data.hasOwnProperty('sections')) {
+            for(let nextSection of data.sections) {
+                for(let itemField of nextSection.fields) {
+                    if(itemField.hasOwnProperty('urn')) {
+                        let urn = itemField.urn.split('.');
+                        let itemFieldId = urn[urn.length - 1];
+                        if(field.id === itemFieldId) {
+                            // value = itemField.value;
+                            break;
+                        }
                     }
                 }
             }
@@ -1897,6 +1884,7 @@ function insertDetailsField(field, data, elemFields, settings, sectionLock, book
 
     // if(typeof value === 'undefined') value = null;
 
+   
     insertField(settings, elemValue, field, data, picklistsData, bookmarks, recents);
 
     /*switch(field.type.title) {
@@ -2202,7 +2190,10 @@ function insertDetailsField(field, data, elemFields, settings, sectionLock, book
     }
     
     if(hideLabels) {
-        if(elemFields !== null) elemValue.appendTo(elemFields); 
+        if(elemFields !== null) {
+            elemValue.appendTo(elemFields); 
+            elemValue.addClass('content-item');
+        }
         return elemValue;
     } else {
         elemValue.appendTo(elemField);
@@ -2225,6 +2216,7 @@ function insertField(settings, elemParent, field, data, picklistsData, bookmarks
     settings.readonly = (field.editability === 'NEVER') || (field.formulaField) || (field.type.title === 'Image') || false;
 
     if(settings.readonly) editable = false;
+    if(   field.readonly) editable = false;
 
     setFieldDataAndClasses(elemParent, field, settings.editable);
 
@@ -2319,7 +2311,20 @@ function insertField(settings, elemParent, field, data, picklistsData, bookmarks
                         if(value !== '') elemParent.click(function() { openItemByLink(value.link); })
                     }
                 }
-                break;           
+                break;       
+                
+            case 'Filtered':
+                elemParent.addClass('nowrap');
+                if(!isBlank(value)) {
+                    if(typeof value === 'string') elemParent.html(value);
+                    else elemParent.html(value.title);
+                    // if(field.type.link === '/api/v3/field-types/23') {
+                    //     elemValue.attr('onclick', 'openItemByURN("' + value.urn + '")')
+                    //         .attr('data-item-link', value.link)
+                    //         .addClass('link');
+                    // }
+                }
+                break;
 
             case 'Multiple Selection':
                 let elemList = $('<div></div>').addClass('picklist-selected-items').appendTo(elemParent);
@@ -2466,6 +2471,29 @@ function insertField(settings, elemParent, field, data, picklistsData, bookmarks
                 updatePickListOptions(elemInput, 0, false, picklistsData);
                 break;
 
+            case 'Filtered':
+                // elemValue.addClass('filtered-picklist').append(elemInput);
+                elemInput.appendTo(elemParent).addClass('filtered-picklist');
+                elemInput.attr('data-filter-list', field.picklist)
+                    .attr('data-filter-field', field.picklistFieldDefinition.split('/')[8])
+                    .addClass('filtered-picklist-input')
+                    .click(function() {
+                        getFilteredPicklistOptions($(this));
+                    });
+                
+                // if(value !== null) elemInput.val(value);
+                
+                $('<div></div>').appendTo(elemParent).addClass('filtered-picklist-options');
+                
+                $('<div></div>').appendTo(elemParent)
+                    .addClass('icon')
+                    .addClass('icon-close')
+                    .addClass('xxs')
+                    .click(function() {
+                        clearFilteredPicklist($(this));
+                    });
+                break;
+
             default : 
                 console.log('insertField : Unsuppoorted field.type');
                 console.log(field);
@@ -2543,9 +2571,10 @@ function setFieldValue(elemField, value, display) {
         if(value === null) {
             elemInput.val('').attr('data-value', '');
         } else if(typeof value === 'object') {
-            elemInput.val(value.title).attr('data-value', value.link)
+            elemInput.val(value.display || value.title).attr('data-value', value.value || value.link)
+        } else {
+            elemInput.val(display).attr('data-value', value);
         }
-        else elemInput.val(display).attr('data-value', value);
 
     } else if(elemField.hasClass('field-type-radio')) {
 
@@ -2562,7 +2591,9 @@ function setFieldValue(elemField, value, display) {
         }
         
     } else if(elemField.hasClass('field-type-checkbox')) {
-    } else elemField.children().val(value);
+    } else {
+        elemField.children().val(value.display || value);
+    }
 
 }
 function copyFieldValue(elemSource, elemTarget) {
@@ -2602,13 +2633,19 @@ function getFieldValueFromResponseData(fieldId, data) {
         }
     }
 
+    if(data.hasOwnProperty('fields')) {
+        for(let field of data.fields) {
+            if(field.name === fieldId) return field.displayValue;
+        }
+    }
+
     return null;
 
 }
 function setFieldDataAndClasses(elem, field, editable) {
 
     let fieldId  = field.fieldId || field.urn.split('.').pop();
-    let readonly = (field.editability === 'NEVER') || (field.formulaField) || false;
+    let readonly = (field.editability === 'NEVER') || field.formulaField || field.readonly || false;
 
     elem.attr('data-id'     , fieldId);
     elem.attr('data-link'   , field.__self__);
@@ -2728,7 +2765,7 @@ function insertFieldImage(elemParent, value) {
 
     if(value.hasOwnProperty('imageFile')) {
         if(value.imageFile !== '') {
-            $("<img src='/storage/cache/" + value.imageFile + "'>").appendTo(elemParent);
+            $("<img src='/storage/images/" + value.imageFile + "'>").appendTo(elemParent);
             return;
         }
     }
@@ -3519,7 +3556,7 @@ function insertClone(link, params) {
     params.headerLabel  = 'Clone';
     params.bookmark     = false;
     params.cloneable    = false;
-    params.cloneDialog  = true;
+    params.showAsCloneDialog  = true;
     params.editable     = true;
     params.layout       = 'normal';
     params.openInPLM    = false;
@@ -3556,30 +3593,12 @@ function submitClone(id, callback) {
 function insertImages(link, params) {
 
     if(isBlank(link)) return;
-    if(isBlank(params)) params = {};
 
-    let id = isBlank(params.id) ? 'images' : params.id;
+    const id = getPanelSettings('insertImages', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Images'
-    }, [
-        [ 'layout'     , 'grid' ],
-        [ 'contentSize', 'm'    ],
-        [ 'sectionsIn' , []     ],
-        [ 'sectionsEx' , []     ]
-    ]);
-
-    settings[id].load = function() { insertImagesData(id); }
-
-    genPanelTop            (id, 'images');
-    genPanelHeader         (id);
-    genPanelBookmarkButton (id);
-    genPanelOpenInPLMButton(id);
-    genPanelReloadButton   (id);
-    genPanelContents       (id).addClass('panel-images');
-
+    genPanelElements(id);       
     insertImagesDone(id);
-
+    
     settings[id].load();
 
 }
@@ -3651,104 +3670,144 @@ function insertImagesDataDone(id, data) {}
 // Insert attachments as tiles or table
 function insertAttachments(link, params, data) {
 
-    if(isBlank(link  )) return;
-    if(isBlank(params)) params = {};
-    if(isBlank(data  )) data   = {};
+    if(isBlank(link)) return;
+    if(isBlank(data)) data = {};
 
-    let id = isBlank(params.id) ? 'attachments' : params.id;
+    const id = getPanelSettings('insertAttachments', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Attachments',
-        layout      : 'list',
-        tileIcon    : 'icon-pdf',
-        contentSize : 'm',
-    }, [
-        [ 'bookmark'              , false ],
-        [ 'filterByType'          , false ],
-        [ 'folders'               , false ],
-        [ 'fileVersion'           , true  ],
-        [ 'fileSize'              , true  ],
-        [ 'includeVaultFiles'     , false ],
-        [ 'includeRelatedFiles'   , false ],
-        [ 'split'                 , false ],
-        [ 'download'              , true  ],
-        [ 'uploadScreenshot'      , false ],
-        [ 'uploadScreenshotLabel' , 'Save Screenshot' ],
-        [ 'uploadFileLabel'       , 'Upload File' ],
-        [ 'extensionsIn'          , [] ],
-        [ 'extensionsEx'          , [] ]
-    ]);
+    genPanelElements(id);
 
     settings[id].permissions = data.permissions || [];
-    settings[id].load = function() { fileUploadDone(id); }
+    settings[id].load        = function() { fileUploadDone(id); }
 
-    genPanelTop            (id, 'attachments');
-    genPanelHeader         (id);
-    genPanelBookmarkButton (id);
-    genPanelOpenInPLMButton(id);
-    genPanelFilterSelect   (id, 'filterByType', 'type', 'All Types');
-    genPanelSearchInput    (id);
-    genPanelResizeButton   (id);
-    genPanelReloadButton   (id);
-    genPanelContents       (id).addClass('attachments-content');
+    $('#' + id + '-panel-contents').addClass('attachments-content');
 
     if(settings[id].editable) {
 
         let elemToolbar = genPanelToolbar(id, 'actions');
 
-        let elemUpload = $('<div></div>').prependTo(elemToolbar)
-            .addClass('button')
-            .addClass('icon-upload')
-            .addClass('disabled')
-            .attr('id', id + '-upload')
-            .attr('title', settings[id].uploadLabel)
-            .html(settings[id].uploadLabel)
-            .click(function(e) {
-                e.preventDefault();
-                e.stopPropagation();
-                clickAttachmentsUpload(id, $(this));
+        if(!isMobile) {
+
+            insertDropZone({
+                id      : id + '-drop-zone',
+                hidden  : true,
+                parent  : elemToolbar,
+                prepend : true,
+                onDrop  : function(e) {
+
+                    let files        = e.target.files || e.originalEvent.dataTransfer.files;
+                    let sizeTotal    = 0;
+                    let sizePending  = 0;
+                    let filesTotal   = files.length;
+                    let filesPending = files.length;
+                    let requests     = [];
+
+                    for(let file of files) sizeTotal += file.size;
+
+                    sizePending = sizeTotal;
+
+                    setDropZoneProgress(id, filesTotal, filesPending, sizeTotal, sizePending);
+
+                    settings[id].pendingUploadsCount = files.length;
+
+                    for(let file of files) {
+
+                        let fileId   = '';
+                        let folderId = '';
+
+                        for(let attachment of settings[id].data) {
+                            if(attachment.resourceName === file.name) {
+                                fileId   = attachment.id;
+                                folderId = attachment.folder;
+                                break;
+                            }
+                        }
+
+                        requests.push($.ajax({
+                            url         : '/plm/upload-file',
+                            method      : 'POST',
+                            data        : file,
+                            processData : false,
+                            contentType : file.type || "application/octet-stream",
+                            headers     : {
+                                "x-file-name" : encodeURIComponent(file.name),
+                                "x-file-size" : file.size,
+                                "x-file-id"   : fileId,
+                                "x-folder-id" : folderId,
+                                "link"        : settings[id].link,
+                            },
+                            success: function(response) {
+                                sizePending -= response.data.size
+                                filesPending--;
+                                setDropZoneProgress(id, filesTotal, filesPending, sizeTotal, sizePending);
+                            }
+                        }));
+
+                    }
+
+                    Promise.all(requests).then(function(responses) {
+                        fileUploadDone(id);
+                    }); 
+
+                }
             });
 
-        if(isBlank(settings[id].uploadLabel)) {
-            elemUpload.addClass('icon');
         } else {
-            elemUpload.addClass('with-icon');
-        }
 
-        let elemFrame  = $('#frame-upload');
-        let elemForm   = $('#uploadForm');
-        let elemSelect = $('#select-file');
-                
-        if(elemFrame.length === 0) {
-            $('<iframe>', {
-                id   : 'frame-upload',
-                name :  'frame-upload'
-            }).appendTo('body').on('load', function() {
-                fileUploadDone(id);
-            }).addClass('hidden');
-        }            
+            let elemUpload = $('<div></div>').prependTo(elemToolbar)
+                .addClass('button')
+                .addClass('icon-upload')
+                .addClass('disabled')
+                .attr('id', id + '-upload')
+                .attr('title', settings[id].uploadLabel)
+                .html(settings[id].uploadLabel)
+                .click(function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    clickAttachmentsUpload(id, $(this));
+                });
 
-        if(elemForm.length === 0) {
-            elemForm = $('<form>', {
-                id      : 'uploadForm',
-                method  : 'post',
-                encType : 'multipart/form-data',
-                target  : 'frame-upload'
-            }).appendTo('body');
-        }            
+            if(isBlank(settings[id].uploadLabel)) {
+                elemUpload.addClass('icon');
+            } else {
+                elemUpload.addClass('with-icon');
+            }
 
-        if(elemSelect.length === 0) {
-            elemSelect = $('<input>', {
-                id  : 'select-file',
-                type : 'file',
-                name : 'newFiles'
-            }).appendTo(elemForm)
-            .addClass('hidden')
-            .addClass('button')
-            .addClass('main')
-            .change(function() {
-                selectFileForUpload(id);
-            });
+            let elemFrame  = $('#frame-upload');
+            let elemForm   = $('#uploadForm');
+            let elemSelect = $('#select-file');
+                    
+            if(elemFrame.length === 0) {
+                $('<iframe>', {
+                    id   : 'frame-upload',
+                    name :  'frame-upload'
+                }).appendTo('body').on('load', function() {
+                    fileUploadDone(id);
+                }).addClass('hidden');
+            }            
+
+            if(elemForm.length === 0) {
+                elemForm = $('<form>', {
+                    id      : 'uploadForm',
+                    method  : 'post',
+                    encType : 'multipart/form-data',
+                    target  : 'frame-upload'
+                }).appendTo('body');
+            }            
+
+            if(elemSelect.length === 0) {
+                elemSelect = $('<input>', {
+                    id  : 'select-file',
+                    type : 'file',
+                    name : 'newFiles'
+                }).appendTo(elemForm)
+                .addClass('hidden')
+                .addClass('button')
+                .addClass('main')
+                .change(function() {
+                    selectFileForUpload(id);
+                });
+            }
         }
         
         if(settings[id].uploadScreenshot) {
@@ -3804,10 +3863,11 @@ function insertAttachmentsData(id, update) {
         timestamp : settings[id].timestamp
     }
 
-    let elemContent = $('#' + id + '-content');      
-    let elemUpload  = $('#' + id + '-upload');
-    let elemSelect  = $('#' + id + '-filter-type');
-    let isTable     = elemContent.hasClass('table');
+    let elemContent  = $('#' + id + '-content');      
+    let elemDropZone = $('#' + id + '-drop-zone');
+    let elemUpload   = $('#' + id + '-upload');
+    let elemSelect   = $('#' + id + '-filter-type');
+    let isTable      = elemContent.hasClass('table');
 
     if(elemSelect.length > 0) {
         elemSelect.children().remove();
@@ -3819,6 +3879,7 @@ function insertAttachmentsData(id, update) {
     }
 
     if(!update) elemContent.html(''); 
+    if(!update && !isTable) settings[id].tileFields = [];
     if(elemUpload.length > 0) elemUpload.addClass('disabled');
 
     let requests = [ $.get('/plm/attachments', params) ];
@@ -3827,6 +3888,7 @@ function insertAttachmentsData(id, update) {
     if(settings[id].includeRelatedFiles     ) requests.push($.get('/plm/related-attachments', { link : settings[id].link })); 
     if(settings[id].bookmark                ) requests.push($.get('/plm/bookmarks',           { link : settings[id].link })); 
     if(settings[id].includeVaultFiles       ) requests.push($.get('/plm/details',             { link : settings[id].link })); 
+    else if(settings[id].headerLabel == 'descriptor') requests.push($.get('/plm/details',     { link : settings[id].link })); 
 
     elemContent.hide();
     $('#' + id + '-no-data').hide();
@@ -3838,13 +3900,16 @@ function insertAttachmentsData(id, update) {
 
         setPanelBookmarkStatus(id, responses);
 
+        settings[id].data = responses[0].data;
+
         let attachments = responses[0].data;
         let currentIDs  = [];
         let folders     = [];
         let listTypes   = [];
         let listRelated = false;
 
-        if(settings[id].permissions.length === 0) settings[id].permissions = getResponseFromResponses(responses, '/plm/permissions').data;
+        if(settings[id].permissions.length === 0)    settings[id].permissions = getResponseFromResponses(responses, '/plm/permissions').data;
+        if(settings[id].headerLabel == 'descriptor') settings[id].descriptor  = getResponseFromResponses(responses, '/plm/details').data.title;
 
         elemContent.find('.attachment').each(function() {
 
@@ -3864,17 +3929,13 @@ function insertAttachmentsData(id, update) {
 
         });
 
-
         if((settings[id].includeRelatedFiles)) {
             for(let related of responses[2].data) attachments.push(related);
         }
 
         for(let attachment of attachments) {
 
-            if(currentIDs.indexOf(attachment.id) > -1) continue;
-
             let extension = attachment.type.extension.split('.').pop();
-            let included  = true;
 
             if((settings[id].extensionsIn.length === 0) || ( settings[id].extensionsIn.includes(extension))) {
                 if((settings[id].extensionsEx.length === 0) || (!settings[id].extensionsEx.includes(extension))) { 
@@ -3884,6 +3945,8 @@ function insertAttachmentsData(id, update) {
                     let type        = attachment.type.fileType;
 
                     if(!listTypes.includes(type)) listTypes.push(type);
+
+                    if(currentIDs.indexOf(attachment.id) > -1) continue;
 
                     if(attFolder !== null) {
                         let isNewFolder = true;
@@ -3937,7 +4000,7 @@ function insertAttachmentsData(id, update) {
                         .addClass('attachment-name')
                         .addClass('tile-title');
 
-                    if(!settings[id].split) {
+                    if(!settings[id].splitFileName) {
 
                         elemAttachmentName.addClass('nowrap');
                         elemAttachmentName.html(attachment.name);
@@ -3988,6 +4051,27 @@ function insertAttachmentsData(id, update) {
                         .addClass('attachment-user')
                         .addClass('nowrap')
                         .html('<i class="icon icon-user filled"></i>' + attachment.created.user.title);
+
+                    if(!isTable) {
+
+                        let sections = (attachment.hasOwnProperty('relatedTabs')) ? 'Related Files' : '';
+                        let fileSize = Number(attachment.size);
+
+                        if(sections !== '') elemAttachment.attr('data-section', sections);
+
+                        setPanelTileViewValues(id, elemAttachment, [
+                            { fieldId : 'name'     , title : 'Name'      , value : attachment.name },
+                            { fieldId : 'type'     , title : 'Type'      , value : type },
+                            { fieldId : 'extension', title : 'Extension' , value : extension },
+                            { fieldId : 'folder'   , title : 'Folder'    , value : (attFolder === null) ? '' : attFolder.name },
+                            { fieldId : 'version'  , title : 'Version'   , value : settings[id].fileVersion ? 'V' + attachment.version : '', sort : settings[id].fileVersion ? Number(attachment.version) : undefined },
+                            { fieldId : 'size'     , title : 'Size'      , value : settings[id].fileSize ? (fileSize / 1024 / 1024).toFixed(2) + ' MB' : '', sort : settings[id].fileSize ? fileSize : undefined },
+                            { fieldId : 'created'  , title : 'Created'   , value : date.toLocaleDateString(), sort : date.getTime() },
+                            { fieldId : 'user'     , title : 'Created by', value : attachment.created.user.title },
+                            { fieldId : 'source'   , title : 'Source'    , value : (sections === '') ? 'Files' : sections }
+                        ]);
+
+                    }
 
                     if(isTable) {
                         elemAttachmentName.appendTo(elemAttachment);
@@ -4062,7 +4146,8 @@ function insertAttachmentsData(id, update) {
         }
 
         if(hasPermission(settings[id].permissions, 'add_attachments')) {
-            if(elemUpload.length > 0) elemUpload.removeClass('disabled');
+            if(  elemUpload.length > 0)   elemUpload.removeClass('disabled');
+            if(elemDropZone.length > 0) elemDropZone.removeClass('hidden');
         }
 
         insertVaultFiles(id, responses, listTypes, function() {
@@ -4175,6 +4260,25 @@ function insertVaultFile(id, elemContent, attachment, listTypes) {
                 .addClass('tile')
                 .attr('data-file-link', attachment.file.url)
                 .attr('data-filter-type', fileType)
+                .attr('data-section', 'Vault Files');
+
+            if(!elemContent.hasClass('table')) {
+
+                let vaultSize = Number(attachment.file.size);
+                let vaultDate = new Date(attachment.file.lastModifiedDate);
+
+                setPanelTileViewValues(id, elemAttachment, [
+                    { fieldId : 'name'     , title : 'Name'      , value : attachment.file.name },
+                    { fieldId : 'type'     , title : 'Type'      , value : fileType },
+                    { fieldId : 'extension', title : 'Extension' , value : suffix },
+                    { fieldId : 'version'  , title : 'Version'   , value : settings[id].fileVersion ? 'V' + attachment.file.version : '', sort : settings[id].fileVersion ? Number(attachment.file.version) : undefined },
+                    { fieldId : 'size'     , title : 'Size'      , value : settings[id].fileSize ? (vaultSize / 1024 / 1024).toFixed(2) + ' MB' : '', sort : settings[id].fileSize ? vaultSize : undefined },
+                    { fieldId : 'created'  , title : 'Created'   , value : vaultDate.toLocaleDateString(), sort : vaultDate.getTime() },
+                    { fieldId : 'user'     , title : 'Created by', value : attachment.file.createUserName },
+                    { fieldId : 'source'   , title : 'Source'    , value : 'Vault Files' }
+                ]);
+
+            }
 
             let icon = 'icon-attachment';
 
@@ -4503,60 +4607,50 @@ function clickScreenshotUpload(id, elemClicked) {
 
 
 // Insert Grid table
-function insertGrid(link, params) {
+function insertGrid(link, params, data) {
 
     if(isBlank(link)) return;
-    if(isBlank(params)) params = {};
+    if(isBlank(data)) data = {};
 
-    let id = isBlank(params.id) ? 'grid' : params.id;
-    
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Grid',
-        layout      : 'table'
-    }, [
-        [ 'autoSave'            , false ],
-        [ 'attributes'          , []    ],
-        [ 'filterEmpty'         , false ],
-        [ 'hideButtonCreate'    , false ],
-        [ 'hideButtonClone'     , false ],
-        [ 'hideButtonDisconnect', false ],
-        [ 'saveButtonLabel'     , 'Save Changes' ],
-        [ 'rotate'              , false ],
-        [ 'sortOrder'           , [] ],
-        [ 'sortBy'              , '' ],
-        [ 'sortDirection'       , 'ascending' ],
-        [ 'sortType'            , 'string' ],
-        [ 'bookmark'            , false ],
-        [ 'picklistLimit'       , 10    ],
-        [ 'picklistShortcuts'   , false ],
-        [ 'toggles'             , false ],
-    ]);
+    const id = getPanelSettings('insertGrid', params, { link : link });
 
-    settings[id].layout = 'table';
-    settings[id].load   = function() { insertGridData(id); }
+    initGridLayout(id, params);
+
+    genPanelElements(id);
 
     if(isBlank(settings[id].groupBy)) settings[id].toggles = false;
 
-    genPanelTop              (id, 'grid');
-    genPanelHeader           (id);
-    genPanelBookmarkButton   (id);
-    genPanelOpenInPLMButton  (id);
-    genPanelSelectionControls(id);
-    genPanelFilterToggleEmpty(id);
+    settings[id].rows        = data.rows               || [];
+    settings[id].permissions = data.permissions        || [];
+    settings[id].gridColumns = data.gridColumns        || [];
+    settings[id].attributes  = settings[id].attributes || [];
+
     genPanelToggleButtons    (id, 
-        function() {   expandAllTableGroups(id); }, 
-        function() { collapseAllTableGroups(id); }
-    );    
-    genPanelSearchInput      (id);
-    genPanelResizeButton     (id);
-    genPanelReloadButton     (id);
-    genPanelContents         (id);
+        function() { if(settings[id].grouping) expandAllPanelGroups(id);   else   expandAllTableGroups(id); }, 
+        function() { if(settings[id].grouping) collapseAllPanelGroups(id); else collapseAllTableGroups(id); }
+    );  
 
     if(settings[id].editable) {
 
         genPanelAutoSaveToggle(id);
 
         let elemToolbar = genPanelToolbar(id, 'actions');
+
+        if(settings[id].uploadImportFile) {
+
+            insertDropZone({
+                id       : id + '-drop-zone',
+                label    : 'Click or drop file here to upload data',
+                multiple : false,
+                parent   : elemToolbar,
+                onDrop   : async function(e) {
+                    let files     = e.target.files || e.originalEvent.dataTransfer.files;
+                    const content = await files[0].text();
+                    mergetGridData(id, content);
+                }
+            });
+
+        }
 
         $('<div></div>').prependTo(elemToolbar)
             .addClass('button')
@@ -4582,10 +4676,12 @@ function insertGrid(link, params) {
                 .click(function(e) {
                     e.preventDefault();
                     e.stopPropagation();
-                    insertGridRow(id, null);
+                    let elemNew = insertGridRow(id, null);
+                    applyPanelGrouping(id);
                     $('#' + id + '-no-data').hide();
                     $('#' + id + '-content').show();
                     resetSelectAllCheckBox(id);
+                    focusGridRow(id, elemNew);
                 });
 
             if(settings[id].hideButtonLabels) elemButtonAdd.addClass('icon'); else elemButtonAdd.addClass('with-icon').html('Insert Row');
@@ -4607,6 +4703,7 @@ function insertGrid(link, params) {
                     e.preventDefault();
                     e.stopPropagation();
                     cloneGridRows(id);
+                    applyPanelGrouping(id);
                     resetSelectAllCheckBox(id);
                 });
 
@@ -4614,16 +4711,20 @@ function insertGrid(link, params) {
 
         }
 
-        let elemDisconnect = genPanelDisconnectButton(id, function() { deleteGridRows(id); });
-            elemDisconnect.attr('title', 'Removes the selected rows from the view with the next Save operation');
-            elemDisconnect.prependTo(elemToolbar);
+        if(!settings[id].hideButtonDisconnect) {
 
-        if(settings[id].hideButtonLabels) elemDisconnect.removeClass('with-icon').addClass('icon').html('');
+            let elemDisconnect = genPanelDisconnectButton(id, function() { deleteGridRows(id); });
+                elemDisconnect.attr('title', 'Removes the selected rows from the view with the next Save operation');
+                elemDisconnect.prependTo(elemToolbar);
+
+            if(settings[id].hideButtonLabels) elemDisconnect.removeClass('with-icon').addClass('icon').html('');
+            
+        }
+
 
     }
 
     insertGridDone(id);
-
     settings[id].load();
 
 }
@@ -4637,29 +4738,37 @@ function insertGridData(id) {
         timestamp : settings[id].timestamp,
     }
 
-    let requests = [
-        $.get('/plm/grid'        , params),
-        $.get('/plm/permissions' , params),
-        $.get('/plm/grid-columns', { 
-            link            : settings[id].link, 
-            useCache        : settings[id].useCache,
-            getValidations  : settings[id].editable
-        })
-    ];
+    let requests = [];
+
+    if(settings[id].isReload) settings[id].rows = [];
+
+    if(settings[id].rows.length        === 0) requests.push($.get('/plm/grid'        , params));
+    if(settings[id].permissions.length === 0) requests.push($.get('/plm/permissions' , params));
+    if(settings[id].gridColumns.length === 0) requests.push($.get('/plm/grid-columns', { 
+        link           : settings[id].link, 
+        timestamp      : settings[id].timestamp,
+        useCache       : settings[id].useCache,
+        getValidations : settings[id].editable
+    }));
 
     if(settings[id].bookmark) requests.push($.get('/plm/bookmarks', { link : settings[id].link })); 
     if(settings[id].headerLabel == 'descriptor') requests.push($.get('/plm/details', { link : settings[id].link })); 
 
     Promise.all(requests).then(function(responses) {
 
-        if(stopPanelContentUpdate(responses[0], settings[id])) return;
+        if(responses.length > 0) {
+            if(stopPanelContentUpdate(responses[0], settings[id])) return;
+        }
 
-        let rows        = responses[0].data;
-        let permissions = responses[1].data;
-        let columns     = responses[2].data;
+        let rows        = (settings[id].rows.length        > 0) ? settings[id].rows        : getResponseFromResponses(responses, '/plm/grid', settings[id].link).data;
+        let permissions = (settings[id].permissions.length > 0) ? settings[id].permissions : getResponseFromResponses(responses, '/plm/permissions', settings[id].link).data;
+        let columns     = (settings[id].gridColumns.length > 0) ? settings[id].gridColumns : getResponseFromResponses(responses, '/plm/grid-columns', settings[id].link).data.fields;
 
-        settings[id].columns    = [];
-        settings[id].picklists  = [];
+        settings[id].rows        = rows;
+        settings[id].permissions = permissions;
+        settings[id].gridColumns  = columns;
+        settings[id].columns     = [];
+        settings[id].picklists   = [];
 
         if(settings[id].headerLabel == 'descriptor') settings[id].descriptor = responses[responses.length - 1].data.title;
 
@@ -4673,9 +4782,9 @@ function insertGridData(id) {
         let elemTBody      = $('<tbody></tbody>').appendTo(elemTable).attr('id', id + '-tbody').attr('id', id + '-tbody');
         let elemTHRow      = $('<tr></tr>').appendTo(elemTHead).addClass('fixed');
 
-        getFieldsPicklistsData(id, columns.fields, function(picklistsData) {
+        getFieldsPicklistsData(id, columns, function(picklistsData) {
 
-            for(let field of columns.fields) {
+            for(let field of columns) {
                 field.id       = field.__self__.split('/').pop();
                 field.preserve = false;
                 if(!includePanelTableColumn(field.id, field.name, settings[id], settings[id].columns.length)) {
@@ -4684,10 +4793,23 @@ function insertGridData(id) {
                     field.preserve   = true;
                     field.visibility = 'ALWAYS';
                 }
+                if(settings[id].fieldsLocked.length > 0) {
+                    if(settings[id].fieldsLocked.includes(field.id)) {
+                        field.readonly = true;
+                    }
+                }
                 settings[id].columns.push(field);
             }
 
-            if(settings[id].tableHeaders) elemTHead.prependTo(elemTable);
+            // Headers are always attached as the rotated layout needs them as field labels
+            elemTHead.prependTo(elemTable);
+            if(!settings[id].tableHeaders) elemTable.addClass('grid-no-headers');
+
+            settings[id].gridKeyColumn = '';
+
+            for(let column of settings[id].columns) {
+                if(!column.preserve) { settings[id].gridKeyColumn = column.id; break; }
+            }
 
             if(!isBlank(settings[id].sortBy)) {
                 for(let row of rows) {
@@ -4720,82 +4842,57 @@ function insertGridData(id) {
                 }
             }
 
-            if(!settings[id].rotate) {
+            // if(settings[id].editable || settings[id].multiSelect) {
+            if(settings[id].multiSelect) {
 
-                elemTable.addClass('fixed-header');
+                let elemHeadCell = $('<th></th>').appendTo(elemTHRow);
                 
-                // if(settings[id].editable || settings[id].multiSelect) {
                 if(settings[id].multiSelect) {
 
-                    let elemHeadCell = $('<th></th>').appendTo(elemTHRow);
-                    
-                    if(settings[id].multiSelect) {
+                    elemHeadCell.addClass('content-item-check-box');
 
-                        elemHeadCell.addClass('content-item-check-box');
-
-                        $('<div></div>').appendTo(elemHeadCell)
-                            .attr('id', id + '-select-all')
-                            .addClass('content-select-all')
-                            .addClass('icon')
-                            .addClass('icon-check-box')
-                            .click(function(e) {
-                                clickSelectAllCheckbox(e, $(this));
-                            });
-
-                    }
-
-                }
-
-                for(let column of settings[id].columns) {
-                    let elemCell = $('<th></th>').appendTo(elemTHRow).html(column.name);
-                    setFieldDataAndClasses(elemCell, column, settings[id].editable);
-                    if(column.preserve) elemCell.addClass('hidden');
-                    if(column.required) elemCell.addClass('required');
-                }
-
-                let groupName = null;
-                
-                settings[id].groupSpan = settings[id].columns.length;
-
-                if(settings[id].editable && settings[id].multiSelect) settings[id].groupSpan++;
-
-                for(let row of rows) {
-
-                    if(!isBlank(settings[id].groupBy)) {
-                        if(groupName !== row.group) insertGridGroup(id, row.group);
-                        groupName = row.group;
-                    }
-
-                    insertGridRow(id, row, picklistsData);
-
-                }
-
-                insertAllPicklistData(settings[id], picklistsData, elemTBody);
-
-            } else {
-
-                elemTable.addClass('rotated');
-
-                for(let column of settings[id].columns) {
-
-                    let elemTableRow = $('<tr></tr>').appendTo(elemTBody)
-                        .addClass('content-item')
+                    $('<div></div>').appendTo(elemHeadCell)
+                        .attr('id', id + '-select-all')
+                        .addClass('content-select-all')
+                        .addClass('icon')
+                        .addClass('icon-check-box')
                         .click(function(e) {
-                            clickContentItem(e, $(this));
+                            clickSelectAllCheckbox(e, $(this));
                         });
 
-                    $('<th></th>').appendTo(elemTableRow).html(column.name);
-
-                    for(let row of responses[0].data) {
-
-                        let value   = getGridRowValue(row, column.fieldId, '', 'title');
-
-                        $('<td></td>').appendTo(elemTableRow).html(value);
-
-                    }
-
                 }
+
             }
+
+            for(let column of settings[id].columns) {
+                let elemCell = $('<th></th>').appendTo(elemTHRow).html(column.name);
+                setFieldDataAndClasses(elemCell, column, settings[id].editable);
+                if(column.id === settings[id].gridKeyColumn) elemCell.addClass('grid-key');
+                if(column.preserve) elemCell.addClass('hidden');
+                if(column.required) elemCell.addClass('required');
+            }
+
+            let groupName = null;
+            
+            settings[id].groupSpan = settings[id].columns.length;
+
+            if(settings[id].editable && settings[id].multiSelect) settings[id].groupSpan++;
+
+            for(let row of rows) {
+
+                if(!isBlank(settings[id].groupBy)) {
+                    if(groupName !== row.group) insertGridGroup(id, row.group);
+                    groupName = row.group;
+                }
+
+                insertGridRow(id, row, picklistsData);
+
+            }
+
+            insertAllPicklistData(settings[id], picklistsData, elemTBody);
+
+            insertGridNavigation(id, elemContent);
+            applyDisplayMode(id);
 
             if(settings[id].editable) {
                 if(hasPermission(permissions, 'edit_grid'       )) { $('#' + id + '-action-save'  ).removeClass('hidden'); } else { $('#' + id + '-action-save'  ).remove(); }
@@ -4816,6 +4913,218 @@ function insertGridData(id) {
 
 }
 function insertGridDataDone(id, rows, columns) {}
+// Grid table display modes (setting 'tableDisplayMode', only applies to layout 'table')
+//  table   : one row per record, one column per field (default)
+//  rotated : one column per record, one row per field, field names and key field stay fixed
+//  single  : one record at a time as form, with navigation
+// All layouts present the same table rows and cells, so editing, cloning, deleting and saving work identically
+// const gridLayouts = [
+//     { id : 'table'  , label : 'Table'        },
+//     { id : 'rotated', label : 'Rotated table'},
+//     { id : 'single' , label : 'Single record'}
+// ];
+function getLocalStorageKey(id) {
+
+    return getPanelViewStorageKey(id) + ':grid-layout';
+
+}
+function initGridLayout(id, params) {
+
+    // Admin default is defined with the setting 'tableDisplayMode', the legacy setting 'rotate' is still honored
+    let layout = settings[id].tableDisplayMode;
+
+    if(settings[id].rotate && (isBlank(params) || isBlank(params.tableDisplayMode))) layout = 'rotated';
+
+    if(!tableDisplayModes.some(function(entry) { return entry.id === layout; })) layout = 'table';
+
+    // Users can overrule the default using the display mode selector
+    if(settings[id].tableDisplayModeSelector) {
+        try {
+            let stored = localStorage.getItem(getLocalStorageKey(id));
+            if(tableDisplayModes.some(function(entry) { return entry.id === stored; })) layout = stored;
+        } catch(err) {}
+    }
+
+    settings[id].tableDisplayMode = layout;
+
+}
+function applyGridLayout(id) {
+
+    let layout     = settings[id].tableDisplayMode;
+    let elemPanel  = $('#' + id);
+    let elemTable  = $('#' + id + '-table');
+    let rowsFields = elemTable.children('thead').find('th:not(.hidden):not(.content-item-check-box)').length;
+
+    for(let entry of tableDisplayModes) {
+        elemPanel.removeClass('grid-layout-' + entry.id);
+        elemTable.removeClass(entry.id);
+    }
+
+    elemPanel.addClass('grid-layout-' + layout);
+    elemTable.toggleClass('fixed-header', layout === 'table');
+    if(layout !== 'table') elemTable.addClass(layout);
+
+    // Number of shared field rows the cells of one record flow through in rotated display mode (checkbox shares the first one)
+    elemTable.css('--grid-rows', rowsFields);
+
+    $('#' + id + '-layout').val(layout);
+
+    updateGridNavigation(id);
+
+}
+function insertGridNavigation(id, elemContent) {
+
+    let elemNav = $('<div></div>').prependTo(elemContent)
+        .attr('id', id + '-single-nav')
+        .addClass('grid-single-nav');
+
+    const addButton = function(name, icon, title) {
+        return $('<div></div>').appendTo(elemNav)
+            .addClass('button')
+            .addClass('icon')
+            .addClass(icon)
+            .addClass('grid-nav-' + name)
+            .attr('title', title)
+            .click(function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if($(this).hasClass('disabled')) return;
+                navigateGrid(id, name);
+            });
+    }
+
+    addButton('first', 'icon-first', 'First record');
+    addButton('prev' , 'icon-prev' , 'Previous record');
+
+    $('<select></select>').appendTo(elemNav)
+        .addClass('button')
+        .addClass('grid-nav-select')
+        .attr('id', id + '-nav-select')
+        .attr('title', 'Select record')
+        .click(function(e) { e.stopPropagation(); })
+        .change(function() { navigateGrid(id, Number($(this).val())); });
+
+    addButton('next', 'icon-next', 'Next record');
+    addButton('last', 'icon-first', 'Last record');
+
+    $('<div></div>').appendTo(elemNav).addClass('grid-nav-count').attr('id', id + '-nav-count');
+
+}
+function getGridRecords(id) {
+
+    return $('#' + id + '-tbody').children('tr.content-item').not('.hidden');
+
+}
+function getGridRecordLabel(elemRow, index) {
+
+    let label    = '';
+    let elemCell = elemRow.children('.grid-key').first();
+
+    if(elemCell.length > 0) {
+
+        let elemSelect = elemCell.find('select').first();
+        let elemInput  = elemCell.find('input, textarea').first();
+
+             if(elemSelect.length > 0) label = elemSelect.find('option:selected').text();
+        else if(elemInput.length  > 0) label = elemInput.val();
+        else                           label = elemCell.text();
+
+    }
+
+    label = (label || '').trim();
+
+    if(label === '') label = elemRow.hasClass('new') ? 'New row' : '(empty)';
+
+    return (index + 1) + '. ' + label;
+
+}
+function updateGridNavigation(id) {
+
+    if(settings[id].tableDisplayMode !== 'single') return;
+
+    let elemTBody  = $('#' + id + '-tbody');
+    let elemRows   = getGridRecords(id);
+    let count      = elemRows.length;
+    let index      = isBlank(settings[id].gridCurrent) ? -1 : elemRows.index(settings[id].gridCurrent);
+
+    // Current record got removed, stay at the same position
+    if(index < 0) index = Math.min(settings[id].gridIndex || 0, count - 1);
+    if(index < 0) index = 0;
+
+    let elemCurrent = elemRows.eq(index);
+
+    settings[id].gridIndex   = index;
+    settings[id].gridCurrent = (count > 0) ? elemCurrent[0] : null;
+
+    elemTBody.children('.grid-current').not(elemCurrent).removeClass('grid-current');
+    elemCurrent.addClass('grid-current');
+
+    // The visible record is the selected one, so row actions (clone, delete) apply to it
+    elemTBody.children('.selected').not('.checked').not(elemCurrent).removeClass('selected');
+    if(count > 0 && !elemCurrent.hasClass('selected')) elemCurrent.addClass('selected');
+
+    togglePanelToolbarActions(id);
+
+    let elemSelect = $('#' + id + '-nav-select').empty();
+
+    elemRows.each(function(i) {
+        $('<option></option>').appendTo(elemSelect).attr('value', i).html(getGridRecordLabel($(this), i));
+    });
+
+    elemSelect.val(index).prop('disabled', count === 0);
+
+    $('#' + id + '-nav-count').html((count === 0) ? '0 / 0' : (index + 1) + ' / ' + count);
+
+    let elemNav = $('#' + id + '-single-nav');
+
+    elemNav.find('.grid-nav-first, .grid-nav-prev').toggleClass('disabled', index <= 0);
+    elemNav.find('.grid-nav-next, .grid-nav-last' ).toggleClass('disabled', index >= count - 1);
+
+}
+function navigateGrid(id, target) {
+
+    let elemRows = getGridRecords(id);
+    let count    = elemRows.length;
+
+    if(count === 0) return;
+
+    let index = settings[id].gridIndex || 0;
+
+    switch(target) {
+        case 'first' : index = 0;         break;
+        case 'prev'  : index--;           break;
+        case 'next'  : index++;           break;
+        case 'last'  : index = count - 1; break;
+        default      : index = target;    break;
+    }
+
+    index = Math.max(0, Math.min(count - 1, index));
+
+    settings[id].gridIndex   = index;
+    settings[id].gridCurrent = elemRows.eq(index)[0];
+
+    updateGridNavigation(id);
+
+    if(!isBlank(settings[id].onClickItem)) settings[id].onClickItem(elemRows.eq(index));
+
+}
+function focusGridRow(id, elemRow) {
+
+    // Brings a (new) row into view, depending on the active layout
+    switch(settings[id].tableDisplayMode) {
+
+        case 'single':
+            settings[id].gridCurrent = elemRow[0];
+            updateGridNavigation(id);
+            break;
+
+        case 'rotated':
+            elemRow.children().not('.hidden').last()[0]?.scrollIntoView({ block : 'nearest', inline : 'end' });
+            break;
+
+    }
+
+}
 function insertGridGroup(id, title) {
 
     let elemTBody = $('#' + id + '-tbody');
@@ -4843,9 +5152,11 @@ function insertGridGroup(id, title) {
 }
 function insertGridRow(id, row, picklistsData, groupName) {
 
+    if(isBlank(picklistsData)) pickListsData = settings[id].picklists;
+
     let elemTBody = $('#' + id + '-tbody');
 
-    let elemTableRow = $('<tr></tr>').appendTo(elemTBody)
+    let elemRow = $('<tr></tr>').appendTo(elemTBody)
         .addClass('content-item')
         .attr('data-link', '');
 
@@ -4854,30 +5165,30 @@ function insertGridRow(id, row, picklistsData, groupName) {
             let elemGroup = $(this);
             if(elemGroup.attr('data-title') === groupName) {
                 let elemLast = elemGroup.nextUntil('.table-group').last();
-                if(elemLast.length > 0) elemTableRow.insertAfter(elemLast);
+                if(elemLast.length > 0) elemRow.insertAfter(elemLast);
             }
         });
     }
 
     if(isBlank(row)) {
-        elemTableRow.addClass('new');
+        elemRow.addClass('new');
     } else {
         for(let field of row.rowData) {
             if(field.title === 'Row Id') {
-                elemTableRow.attr('data-link', field.__self__);
+                elemRow.attr('data-link', field.__self__);
             }
         }
     }
 
     if(settings[id].collapseContents) {
         if(!isBlank(settings[id].groupBy)) {
-            elemTableRow.hide();
+            elemRow.hide();
         }
     }
 
     if(settings[id].multiSelect) {
 
-        $('<td></td>').appendTo(elemTableRow)
+        $('<td></td>').appendTo(elemRow)
             .html('<div class="icon icon-check-box"></div>')
             .addClass('content-item-check-box');
 
@@ -4885,35 +5196,61 @@ function insertGridRow(id, row, picklistsData, groupName) {
 
     for(let field of settings[id].columns) {
 
-        let elemCell = $('<td></td>').appendTo(elemTableRow);
+        let elemCell = $('<td></td>').appendTo(elemRow);
 
         if(field.preserve) elemCell.addClass('hidden');
             
         if(isBlank(row)) insertField(settings[id], elemCell, field, null, picklistsData, [], []);
         else insertField(settings[id], elemCell, field, row.rowData, picklistsData, [], []);
+
+        if(field.id === settings[id].gridKeyColumn) elemCell.addClass('grid-key');
+        if(field.required) elemCell.addClass('grid-required');
         
-        if(field.editability === 'NEVER') {
+        // if(field.editability === 'NEVER') {
             let value  = '';
             if(!isBlank(row)) value = getFieldValueFromResponseData(field.id, row.rowData) || '';
-            elemCell.attr('data-value', value);
-        }
+            if(typeof value === 'object') {
+                elemCell.attr('data-display', value.title);
+                elemCell.attr('data-value', value.link);
+                
+            } else elemCell.attr('data-value', value);
+        // }
         
         for(let attribute of settings[id].attributes) {
             if(attribute.fieldId == field.id) {
-                elemTableRow.attr(attribute.name, getGridRowValue(row, field.id, '', 'title'));
+                elemRow.attr(attribute.name, getGridRowValue(row, field.id, '', 'title'));
             }
         }
 
     } 
 
-    setGridRowEvents(id, elemTableRow);
+    setGridRowEvents(id, elemRow);
 
-    return elemTableRow;
+    if(settings[id].dragable) {
+
+        elemRow.attr('draggable'  , 'true');
+        elemRow.attr('ondragstart', settings[id].onDragStart);
+        elemRow.attr('ondragend'  , settings[id].onDragEnd  );
+
+    }        
+    
+    if(settings[id].dropable) {
+
+        elemRow.attr('ondragenter', settings[id].onDragEnter);
+        elemRow.attr('ondragover' , settings[id].onDragOver );
+        elemRow.attr('ondragleave', settings[id].onDragLeave);
+        elemRow.attr('ondrop'     , settings[id].onDrop     );
+
+    }  
+
+    return elemRow;
 
 }
 function setGridRowEvents(id, elemRow) {
 
     elemRow.click(function(e) {
+        // In single display mode the visible record is always the selected one
+        if(settings[id].tableDisplayMode === 'single' && $(this).hasClass('selected')) return;
         clickContentItem(e, $(this));
     }).dblclick(function(e) {
         e.preventDefault();
@@ -4963,6 +5300,7 @@ function changedGridValue(elemInput) {
         });
 
         updatePanelCalculations(id);
+        updateGridNavigation(id);
 
     }
 
@@ -4973,21 +5311,29 @@ function cloneGridRows(id) {
 
     let elemTBody = $('#' + id + '-tbody');
 
+    let elemLast = null;
+
     elemTBody.find('tr.selected').each(function() {
     
         let elemNew = $(this).clone().appendTo(elemTBody);
+        elemLast    = elemNew;
         
         elemNew.removeClass('selected')
             .removeClass('checked')
             .removeClass('changed')
             .attr('data-link', '')
+            .removeAttr('data-group-seq')
+            .removeAttr('data-group-path')
             .addClass('new');
 
         elemNew.find('.changed').removeClass('changed');
+        elemNew.removeClass('grid-current');
 
         setGridRowEvents(id, elemNew);
 
     });
+
+    if(elemLast !== null) focusGridRow(id, elemLast);
 
     autoSaveGridData(id);
 
@@ -5009,6 +5355,8 @@ function deleteGridRows(id) {
     elemPanel.find('.multi-select-action').hide();
 
     cleanupEmptyGridGroups(id);
+    applyPanelGrouping(id);
+    updateGridNavigation(id);
     autoSaveGridData(id);
 
 }
@@ -5016,10 +5364,10 @@ function saveGridData(id) {
 
     if(!settings[id].autoSave) appendOverlay(false);
 
-    let requests    = [];
-    let elemTBody   = $('#' + id + '-tbody');
-    let rowsNew     = [];
-    let index       = 0;
+    let requests  = [];
+    let elemTBody = $('#' + id + '-tbody');
+    let rowsNew   = [];
+    let index     = 0;
 
     elemTBody.children('.hidden').each(function() {
 
@@ -5048,7 +5396,7 @@ function saveGridData(id) {
         });
 
         rowsNew.push(elemRow);
-        requests.push($.post('/plm/add-grid-row', params))
+        requests.push($.post('/plm/add-grid-row', params));
 
     });
 
@@ -5104,6 +5452,7 @@ function saveGridData(id) {
         cleanupEmptyGridGroups(id);
         $('#overlay').hide();
         updatePanelCalculations(id);
+        updateGridNavigation(id);
 
         if(elemTBody.children().length === 0) {
             $('#' + id + '-content').hide();
@@ -5237,80 +5586,309 @@ function gridResetSelection(id, unhideAll) {
     if(unhideAll) $('#' + id + '-tbody').children('.hidden').removeClass('hidden');
 
 }
+function mergetGridData(id, content) {
+
+    let elemTBody        = $('#' + id + '-tbody');
+    let gridKeyColumns   = settings[id].mergeGridKeyColumns || ['TITLE'];
+    let fileKeyColumns   = settings[id].mergeFileKeyColumns || [0];
+    let mergeFileColumns = settings[id].mergeFileColumns    || [ 'TITLE', 'DESCRIPTION' ];
+    let mergeDelete      = settings[id].mergeDelete         || false;
+    let fileContent      = content.split('\n');
+    let dataFile         = [];
+
+
+    for(let fileRow of fileContent) {
+
+        let dataRow = fileRow.split(',');
+        let key     = '';
+        let data    = [];
+        let index   = 0;
+
+        for(let fileKeyColumn of fileKeyColumns) {
+            if(fileKeyColumn > 0) dataKey += '.';
+            key += dataRow[fileKeyColumn];
+        }
+
+        for(let column of mergeFileColumns) {
+            data.push({ id : column, value : dataRow[index++]})
+        };        
+
+        dataFile.push({ hasMatch : false, key : key, data : data});
+
+    }
+
+    elemTBody.children('.content-item').each(function() {
+
+        let elemRow  = $(this);
+        let hasMatch = false;
+        let key      = getGridRowMergeKey(id, elemRow);
+
+        for(let fileRow of dataFile) {
+
+            if(fileRow.key == key) {
+
+                fileRow.hasMatch = true;
+                hasMatch         = true;
+
+                for(let field of fileRow.data) {
+                    let elemMatch = elemRow.children('.field-id-' + field.id);
+                    if(elemMatch.length > 0) {
+                        let gridField = getFieldValue(elemMatch);
+                        console.log(gridField);
+                        if(gridField.value !== field.value) {
+
+                            setFieldValue(elemMatch, field.value, field.value);
+                            elemMatch.addClass('changed');
+                            elemRow.addClass('changed');
+                        }
+                    }
+                }
+
+            }
+
+        }
+
+        if(!hasMatch) {
+            if(mergeDelete) {
+                elemRow.addClass('save-action-delete');
+            }
+        }
+
+    });
+
+    for(let fileRow of dataFile) {
+        if(!fileRow.hasMatch) {
+            let elemNew = insertGridRow(id, { rowData : fileRow.data });
+            elemNew.addClass('new');
+        }
+    }
+
+    updateGridNavigation(id);
+
+}
+function getGridRowMergeKey(id, elemRow) {
+
+    let result  = '';
+    let isFirst = true;
+    let columns = settings[id].mergeGridKeyColumns || ['TITLE'];
+
+    for(let column of columns) {
+
+        if(!isFirst) result += '.';
+
+        let elemCell  = elemRow.children('.field-id-' + column);
+        let fieldData = getFieldValue(elemCell);
+
+        result += fieldData.value || '';
+
+    }
+
+    return result;
+
+}
+
+
+
+// Insert Grid Row Details
+function insertGridRowDetails(link, params, data) {
+
+    if(isBlank(link)) return;
+    if(isBlank(data)) data   = {};
+
+    const id = getPanelSettings('insertGridRowDetails', params, { link : link });
+    
+    genPanelElements(id);
+
+    settings[id].linkGrid    = link.split('/views/13/rows')[0];
+    settings[id].rows        = data.rows               || [];
+    settings[id].permissions = data.permissions        || [];
+    settings[id].gridColumns = data.gridColumns        || [];
+    settings[id].attributes  = settings[id].attributes || [];
+
+    const elemContent = $('#' + id + '-content');
+
+    if(settings[id].narrowPanel) elemContent.addClass('narrow');
+
+    insertGridRowDetailsDone(id);
+
+    settings[id].load();
+
+}
+function insertGridRowDetailsDone(id) {}
+function insertGridRowDetailsData(id) {
+
+    settings[id].timestamp = startPanelContentUpdate(id);
+
+    let requestor = 'item.js | insertGridRowDetailsData()';
+
+    let params = { 
+        link        : settings[id].linkGrid, 
+        timestamp   : settings[id].timestamp,
+        requestor   : requestor
+    }
+
+    let requests = [];
+
+    if(settings[id].rows.length        === 0) requests.push($.get('/plm/grid'        , params));
+    if(settings[id].permissions.length === 0) requests.push($.get('/plm/permissions' , params));
+    if(settings[id].gridColumns.length === 0) requests.push($.get('/plm/grid-columns', { 
+        link           : settings[id].linkGrid, 
+        timestamp      : settings[id].timestamp,
+        useCache       : settings[id].useCache,
+        getValidations : settings[id].editable
+    }));    
+
+    if(settings[id].headerLabel == 'descriptor') requests.push($.get('/plm/details', { link : settings[id].linkGrid })); 
+
+    Promise.all(requests).then(function(responses) {
+
+        if(responses.length > 0) {
+            if(stopPanelContentUpdate(responses[0], settings[id])) return;
+        }
+
+        let rows        = (settings[id].rows.length        > 0) ? settings[id].rows        : getResponseFromResponses(responses, '/plm/grid'        , settings[id].linkGrid).data;
+        let permissions = (settings[id].permissions.length > 0) ? settings[id].permissions : getResponseFromResponses(responses, '/plm/permissions' , settings[id].linkGrid).data;
+        let columns     = (settings[id].gridColumns.length > 0) ? settings[id].gridColumns : getResponseFromResponses(responses, '/plm/grid-columns', settings[id].linkGrid).data.fields;
+
+        settings[id].rows        = rows;
+        settings[id].permissions = permissions;
+        settings[id].gridColumns  = columns;
+        settings[id].columns     = [];
+        settings[id].picklists   = [];
+
+        if(settings[id].headerLabel == 'descriptor') settings[id].descriptor = getResponseFromResponses(responses, '/plm/details', settings[id].linkGrid).data.title;
+
+        getFieldsPicklistsData(id, columns, function(picklistsData) {
+
+            for(let field of columns) {
+                field.preserve = false;
+                if(!includePanelTableColumn(field.id, field.name, settings[id], settings[id].columns.length)) {
+                    field.preserve = true;
+                } else if(field.visibility === 'NEVER') {
+                    field.preserve   = true;
+                    field.visibility = 'ALWAYS';
+                } else {
+                    field.visible = true;
+                }
+                settings[id].columns.push(field);
+            }
+            
+            let elemContent = $('#' + id + '-content');
+            let elemFields  = $('<div></div>').appendTo(elemContent).addClass('section-fields');
+            let rowData     = null;
+
+            for(let row of settings[id].rows) {
+                if(row.rowData[0].__self__ === settings[id].link) {
+                    rowData = row.rowData;
+                }
+            }
+
+            if(rowData !== null) {
+                for(let column of settings[id].columns) {
+                    insertDetailsField(column, rowData, elemFields, settings[id], false, false, false, picklistsData);
+                }
+            }
+            
+            finishPanelContentUpdate(id);
+            insertGridRowDetailsDataDone(id);
+
+        });
+
+    });
+
+}
+function insertGridRowDetailsDataDone(id) {}
+
 
 
 // Insert BOM tree with selected controls
 function insertBOM(link , params, data) {
 
-    if(isBlank(link  )) return;
-    if(isBlank(params)) params = {};
-    if(isBlank(data  )) data   = {};
+    if(isBlank(link)) return;
+    if(isBlank(data)) data = {};
 
-    let id          = isBlank(params.id) ? 'bom' : params.id;
-    let hideDetails = true;
+    const id = getPanelSettings('insertBOM', params, { link : link });
     
-    if(!isBlank(params.fieldsIn       )) hideDetails = false;
-    if(!isBlank(params.fieldsEx       )) hideDetails = false;
-    if(!isBlank(params.bomViewSelector)) hideDetails = false;
+    genPanelElements(id);    
 
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'BOM',
-        contentSize : 'm',
-        layout      : 'tree',
-    }, [
-        [ 'additionalRequests'  , []    ],
-        [ 'bomViewSelector'     , false ],
-        [ 'bomViewName'         , ''    ],
-        [ 'bomViewId'           , ''    ],
-        [ 'depth'               , 10    ],
-        [ 'endItemFieldId'      , ''    ],
-        [ 'endItemValue'        , ''    ],
-        [ 'goThere'             , false ],
-        [ 'hideNumber'          , false ],
-        [ 'hideDescriptor'      , false ],
-        [ 'hideDescriptorRev'   , false ],
-        [ 'hideDetails'         , hideDetails ],
-        [ 'hideTableHeader'     , false ],
-        [ 'includeBOMPartList'  , true  ],
-        [ 'path'                , false ],
-        [ 'position'            , true  ],
-        [ 'revisionBias'        , 'release' ],
-        [ 'saveButtonLabel'     , 'Save' ],
-        [ 'selectItems'         , {}    ],
-        [ 'selectUnique'        , true  ],
-        [ 'showQuantity'        , false ],
-        [ 'showRestricted'      , false ],
-        [ 'toggles'             , false ],
-        [ 'viewerSelection'     , false ],
-        [ 'downloadFiles'       , false ],
-        [ 'downloadRequests'    ,     1 ],
-        [ 'downloadPatterns'    , []    ],
-        [ 'downloadFormats'     , [
-            { label : 'PDF'   , filter : ['.pdf']         , tooltip : '' },
-            { label : 'STEP'  , filter : ['.step', '.stp'], tooltip : 'File suffix stp and step will be taken into account' },
-            { label : 'Office', filter : ['.docx', '.doc', 'xls', 'xlsx', 'ppt', 'pptx'], tooltip : 'This will download all files with suffix doc, docx, xls, xlsx, ppt and pptx' },
-        ]]
-    ]);
+    $('#' + id).addClass('tree');
+    
+    if(settings[id].fieldsIn.length > 0) settings[id].hideTreeColumns = false;
+    if(settings[id].fieldsEx.length > 0) settings[id].hideTreeColumns = false;
+    if(settings[id].bomViewSelector    ) settings[id].hideTreeColumns = false;
+    
+    if(isTablet) settings[id].downloadFiles = false;
 
-    if(isiPad) settings[id].downloadFiles = false;
+    // settings[id].hideChildren = params.hideChildren || [];
+    // settings[id].hideItems    = params.hideItems    || [];
+
+    settings[id].additionalRequests = params.additionalRequests || [];
+    settings[id].isComponent        = params.isComponent        || false;
 
     settings[id].details     = data.details     || null;
     settings[id].sections    = data.sections    || [];
     settings[id].viewColumns = data.viewColumns || [];
     settings[id].picklists   = data.picklists   || [];
     settings[id].workspaces  = data.workspaces  || [];
+    settings[id].workspaceId = link.split('/')[4];
+
+    if(settings[id].hideTreeColumns) $('#' + id).addClass('tree-columns-hidden');
 
     settings[id].load = function() { changeBOMView(id); }
 
-    if(!isBlank(params.endItem)) {
-        if(!isBlank(params.endItem.fieldId)) settings[id].endItemFieldId = params.endItem.fieldId;
-        if(!isBlank(params.endItem.value  )) settings[id].endItemValue   = params.endItem.value;
-    }
+    if(settings[id].editStructure) {
 
-    genPanelTop                    (id, 'bom').addClass('tree');
-    genPanelHeader                 (id);
-    genPanelOpenSelectedInPLMButton(id);
-    genPanelSelectionControls      (id);
+        let elemToolbar = genPanelToolbar(id, 'actions');
+
+        $('<div></div>').appendTo(elemToolbar)
+            .addClass('button')
+            .addClass('with-icon')
+            .addClass('icon-create')
+            .addClass('panel-action')
+            .attr('id', id + '-action-add')
+            .attr('title', 'Adds new item / row')
+            .html(settings[id].addButtonLabel)
+            .click(function() {
+                if($(this).hasClass('disabled')) return;
+                let elemParent = $('#' + id + '-tbody');
+                let elemNewRow = genTreeRow(id, null, null, true);
+                elemNewRow.appendTo(elemParent);
+                treeUpdateNumbersAndLevels(id);
+                treeScrollToBottom(id);
+            });
+
+        settings[id].dragable = true;
+        settings[id].dropable = true;
+        settings[id].editable = true;
+
+        settings[id].saveActions = {
+            create : {
+                label       : 'Creating New Items',
+                className   : 'pending-create',
+                selector    : '',
+                maxRequests : 2,
+            },
+            edit : {
+                label       : 'Updating Existing Items',
+                className   : 'pending-edit',
+                selector    : '',
+                maxRequests : 2,
+            },
+            remove : {
+                label       : 'Removing Items',
+                className   : 'pending-remove',
+                selector    : '',
+                maxRequests : 5,
+            },
+            link : {
+                label       : 'Creating / Updating Links',
+                className   : 'link',
+                selector    : '',
+                maxRequests : 5,
+            }
+        }
+
+    }
 
     if(settings[id].editable) {
 
@@ -5344,7 +5922,7 @@ function insertBOM(link , params, data) {
 
         let elemToolbar = genPanelToolbar(id, 'controls');
 
-        $('<div></div>').appendTo(elemToolbar)
+        $('<div></div>').prependTo(elemToolbar)
             .addClass('disabled')
             .addClass('button')
             .addClass('icon')
@@ -5365,31 +5943,34 @@ function insertBOM(link , params, data) {
         function() { collapseAllNodes(id); }
     );    
 
-    genPanelResizeButton(id);
-    genPanelSearchInput (id);
-    genPanelResetButton (id);
-    genPanelReloadButton(id);    
-    genPanelContents    (id);
+    if(!settings[id].isComponent) {
 
-    if(isBlank(params.bomViewId)) {
+        if(isBlank(params.bomViewId)) {
 
-        $('<select></select>').appendTo(genPanelToolbar(id, 'controls'))
-            .addClass('bom-view-selector')
-            .addClass('button')
-            .attr('id', id + '-view-selector')
-            .hide()
-            .change(function() {
-                changeBOMView(id);
-            });    
+            $('<select></select>').appendTo(genPanelToolbar(id, 'controls'))
+                .addClass('bom-view-selector')
+                .addClass('button')
+                .attr('id', id + '-view-selector')
+                .hide()
+                .change(function() {
+                    changeBOMView(id);
+                });    
 
-        getBOMViews(id);
+            getBOMViews(id);
+
+        } else {
+            
+            settings[id].load = function() { openBOMView(id); }
+            settings[id].viewId = params.bomViewId;
+            settings[id].load();
+
+        }
 
     } else {
-        
-        settings[id].load = function() { openBOMView(id); }
-        settings[id].viewId = params.bomViewId;
-        settings[id].load();
 
+        settings[id].load = function() { openBOMView(id); }
+        settings[id].load();
+        
     }
 
     insertBOMDone(id);
@@ -5406,17 +5987,13 @@ function getBOMViews(id) {
 
         sortArray(response.data, 'name');
 
+        let bomViewMissing = !isBlank(settings[id].bomViewName);
+
         for(let bomView of response.data) {
 
             $('<option></option>').appendTo(elemSelect)
                 .html(bomView.name)
                 .attr('value', bomView.id);
-
-            if(!isBlank(settings[id].bomViewName)) {
-                if(bomView.name === settings[id].bomViewName) {
-                    elemSelect.val(bomView.id);
-                }
-            }
 
             let view = {
                 id      : bomView.id,
@@ -5437,13 +6014,13 @@ function getBOMViews(id) {
                 field.included = false;
                 field.sortFieldsIncluded = bomView.fields.length + 1;
 
-                if(field.displayName !== 'Descriptor') {
-                    if(includePanelTableColumn(field.fieldId, field.displayName, settings[id], columnsCount++)) {
+                if(includePanelTableColumn(field.fieldId, field.displayName, settings[id], columnsCount++)) {
+                    if(field.displayName !== 'Descriptor') {
+                        if(!settings[id].hideTreeColumns) {
 
-                        
-                        if(!settings[id].hideDetails) {
-                            field.included = true;
+                            field.included           = true;
                             field.sortFieldsIncluded = field.displayOrder;
+
                             if(settings[id].fieldsIn.length > 0) {
                                 let fieldIndex = settings[id].fieldsIn.indexOf(field.displayName);
                                 if(fieldIndex >= 0) {
@@ -5452,34 +6029,38 @@ function getBOMViews(id) {
                                     field.sortFieldsIncluded = settings[id].fieldsIn.length + 1 + Number(field.displayOrder);
                                 }
                             } 
-                        }      
+                        }
+                    } else { 
+                        field.sortFieldsIncluded = 0; 
                     }
-                } else { field.sortFieldsIncluded = 0; }
+                }      
 
-                // console.log(field);
-
-                // switch(field.fieldId) {
-                //     case settings[id].fieldIdPartNumber   : view.urns.partNumber   = field.__self__.urn; break;
-                //     case common.workspaces.items.fieldIdNumber : if(isBlank(view.urns.partNumber)) view.urns.partNumber  = field.__self__.urn; break;
-                //     case 'QUANTITY'                   : view.urns.quantity    = field.__self__.urn; break;
-                //     case settings[id].endItemFieldId      : view.urns.endItem     = field.__self__.urn; break;
-                //     default:
-                //         if(!isBlank(settings[id].selectItems)) {
-                //             if(field.fieldId === settings[id].selectItems.fieldId) view.urns.selectItems = field.__self__.urn;
-                //         }
-                //         break;
-                // }
-
-                view.columns.push(field);
+                if(field.included) view.columns.push(field);
 
             }
 
             sortArray(view.columns, 'sortFieldsIncluded', 'integer');
             settings[id].bomViews.push(view);
 
-        }
+            const selectView = (isBlank(settings[id].bomViewName)) ? (settings[id].bomViews.length === 0) : (bomView.name === settings[id].bomViewName);
 
-        if(settings[id].bomViewSelector) elemSelect.show();
+            // if(!isBlank(settings[id].bomViewName)) {
+                // if(bomView.name === settings[id].bomViewName) {
+                if(selectView) {
+                    elemSelect.val(bomView.id);
+                    settings[id].viewId = bomView.id;
+                    settings[id].viewFields = bomView.fields;
+                    settings[id].viewColumns = view.columns.slice();
+                    bomViewMissing = false;
+                }
+                // }
+            // } 
+
+        }
+        
+        if(bomViewMissing) console.error('BOM view "' + settings[id].bomViewName + '" could not be found in workspace ' + settings[id].link.split('/')[4] + ' for panel "' + id + '". Using BOM View "' + settings[id].bomViewName + '" instead.');
+
+        if(settings[id].bomViewSelector) elemSelect.show(); else elemSelect.hide();
 
         getBOMViewsDone(id);
         settings[id].load();
@@ -5507,6 +6088,7 @@ function openBOMView(id) {
         link            : settings[id].link,
         depth           : settings[id].depth,
         revisionBias    : settings[id].revisionBias,
+        isComponent     : settings[id].isComponent,
         viewId          : settings[id].viewId,
         getBOMPartsList : true,
         useCache        : settings[id].useCache,
@@ -5519,7 +6101,7 @@ function openBOMView(id) {
 
     if(settings[id].details        === null) requests.push($.get('/plm/details'   , { link : params.link }));
     if(settings[id].workspaces.length === 0) requests.push($.get('/plm/workspaces', { useCache : settings[id].useCache }));
-    if(settings[id].downloadFiles          ) requests.push($.get('/services/storage/folders', { path : 'downloads'     }));
+    if(settings[id].downloadFiles          ) requests.push($.get('/storage/folders', { path : 'downloads'     }));
 
     if(settings[id].editable) {
     
@@ -5548,6 +6130,8 @@ function openBOMView(id) {
     for(let request of settings[id].additionalRequests) requests.push(request);
 
     Promise.all(requests).then(function(responses) {
+
+        printResponsesErrorMessagesToConsole(responses);
 
         if(stopPanelContentUpdate(responses[0], settings[id])) return;
 
@@ -5585,7 +6169,6 @@ function openBOMView(id) {
                     settings[id].fieldURNPartNumber   = view.urns.partNumber;
                     settings[id].fieldURNLastModified = view.urns.lastModified;
                     settings[id].fieldURNQuantity     = view.urns.quantity;
-                    settings[id].fieldURNEndItem      = view.urns.endItem;
                     settings[id].fieldURNSelectItems  = view.urns.selectItems;
                     break;
                 }
@@ -5622,7 +6205,7 @@ function openBOMView(id) {
             settings[id].selectItems.values = settings[id].selectItems.values.map(function(item) { 
                 return item.toLowerCase(); 
             }); 
-        }        
+        }
 
         let elemContent = $('#' + id + '-content');
         let elemTable = $('<table></table>').appendTo(elemContent)
@@ -5631,8 +6214,14 @@ function openBOMView(id) {
             .addClass('tree-table')
             .addClass('fixed-header');
 
+        if(settings[id].treeSortByPartNumber) sortArray(responses[0].data.bomPartsList, 'path', 'string', 'ascending');
+
+        setRevsionPropertyByField(id, responses[0].data.bomPartsList);
+
         genBOMHeaders(id, elemTable);    
-        genBOMRows(id, elemTable, responses[0].data.bomPartsList);
+        //TODO : alignment of genBOMRows and genTreeRows : genBOMRows replaced by genTreeRows
+        genTreeRows(id, genTreeTBody(id, elemTable), responses[0].data.bomPartsList);
+        genRefDesColumn(id, $('#' + id + '-thead'));
         genTreePath(id);
         enableTreeToggles(id);
 
@@ -5656,16 +6245,33 @@ function openBOMView(id) {
 
         $('#' + id + '-action-save'  ).show().removeClass('hidden').removeClass('disabled');
 
+        settings[id].bomPartsList = responses[0].data.bomPartsList;
+
         openBOMViewDone(id, responses[0].data, selectedItems, dataAdditional, responses[0].data.bomPartsList);
-        finishPanelContentUpdate(id, null, null, { bomPartsList : responses[0].data.bomPartsList });
+        finishPanelContentUpdate(id, null, null, { bomPartsList : responses[0].data.bomPartsList, dataAdditional : dataAdditional });
 
     });
 
 }
 function openBOMViewDone(id, bom, selectedItems, dataAdditional, bomPartsList) {}
+function setRevsionPropertyByField(id, bomPartsList) {
+
+    if(bomPartsList.length < 1) return;
+
+    if(settings[id].revisionFieldId == null) return;
+
+    const index = bomPartsList[0].fields.findIndex(item => item.fieldId === settings[id].revisionFieldId);
+
+    if(index < 0) return;
+
+    for(let part of bomPartsList) {
+        part.revision = part.fields[index].value;
+    }
+
+}
 function genBOMHeaders(id, elemTable) {
 
-    if(settings[id].hideTableHeader) return null;
+    if(settings[id].hideTreeHeader) return null;
 
     let elemTHead = $('<thead></thead>').appendTo(elemTable).attr('id', id + '-thead').addClass('tree-thead').addClass('bom-thead');
     let elemTHRow = $('<tr></tr>').appendTo(elemTHead).attr('id', id + '-thead-row');
@@ -5689,9 +6295,10 @@ function genBOMHeaders(id, elemTable) {
     $('<th></th>').appendTo(elemTHRow).html('').addClass('tree-color');
     let elemFirst = $('<th></th>').appendTo(elemTHRow).addClass('tree-first-col');
 
-    if(!settings[id].hideDescriptor) elemFirst.html('Item');
+    // data attributes let panel controls like charts identify the columns
+    if(!settings[id].hideDescriptor) elemFirst.html('Item').attr('data-id', 'descriptor').attr('data-title', 'Item').attr('data-type', 'string');
 
-    if(settings[id].showRestricted) $('<th></th>').appendTo(elemTHRow).html('').addClass('bom-column-locks');
+    if(settings[id].treeShowRestricted) $('<th></th>').appendTo(elemTHRow).html('').addClass('bom-column-locks');
 
     let index = 0;
 
@@ -5700,10 +6307,16 @@ function genBOMHeaders(id, elemTable) {
             if(!settings[id].hideDescriptor || (index > 0)) {
                 $('<th></th>').appendTo(elemTHRow)
                     .html(column.displayName)
+                    .attr('data-id', column.fieldId)
+                    .attr('data-title', column.displayName)
+                    .attr('data-type', getPanelColumnDataType(column))
                     .addClass('bom-column-' + column.fieldId.toLowerCase())
                     .addClass('tree-column-' + column.fieldId.toLowerCase());
             } else {
                 elemFirst.html(column.displayName)
+                    .attr('data-id', column.fieldId)
+                    .attr('data-title', column.displayName)
+                    .attr('data-type', getPanelColumnDataType(column))
                     .addClass('bom-column-' + column.fieldId.toLowerCase())
                     .addClass('tree-column-' + column.fieldId.toLowerCase());
             }
@@ -5714,187 +6327,7 @@ function genBOMHeaders(id, elemTable) {
     return elemTHead;
 
 }
-function genBOMRows(id, elemTable, items) {   
-
-    let elemTBody = $('<tbody></tbody>').appendTo(elemTable).attr('id', id + '-tbody').addClass('tree-tbody').addClass('bom-tbody');
-
-    if(isBlank(settings[id].skipRootItem)) settings[id].skipRootItem = true;
-    if(isBlank(settings[id].hideNumber  )) settings[id].hideNumber =  true;
-
-    let index     = (settings[id].skipRootItem) ? 1 : 0;
-    let firstLeaf = true;
-
-    for(index; index < items.length; index++) {
-
-        let item          = items[index];
-        let workspaceLink = item.link.split('/items/')[0];
-        let workspaceName = '';
-
-        if(settings[id].hideDescriptorRev) item.title = item.title.split(' [REV')[0];
-
-        for(let ws of settings[id].workspaces.items) if(ws.link === workspaceLink) { workspaceName = ws.title; break; }
-
-        if((settings[id].workspacesIn.length === 0) || ( settings[id].workspacesIn.includes(workspaceName))) {
-            if((settings[id].workspacesEx.length === 0) || (!settings[id].workspacesEx.includes(workspaceName))) {
-
-                let elemRow = $('<tr></tr>').appendTo(elemTBody)
-                    .attr('data-number'        , item.number)
-                    .attr('data-number-path'   , item.path)
-                    .attr('data-level-path'    , item.numberPath)
-                    // .attr('data-number-path'   , item.path + item.number)
-                    .attr('data-part-number'   , item.partNumber)
-                    .attr('data-revision'      , item.revision)
-                    .attr('data-dmsId'         , item.link.split('/')[6])
-                    .attr('data-link'          , item.link)
-                    .attr('data-root-link'     , item.root)
-                    .attr('data-title'         , item.title)
-                    .attr('data-edgeId'        , item.edgeId)
-                    .attr('data-level'         , item.level)
-                    .attr('data-quantity'      , item.quantity)
-                    .attr('data-total-quantity', item.totalQuantity)
-                    .addClass('level-' + item.level)
-                    .addClass('content-item')
-                    .addClass('bom-item')
-                    .addClass('tree-item')
-                    .click(function (e) {
-                        clickContentItem(e, $(this));
-                    }).dblclick(function(e) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if(!isBlank(settings[id].onDblClickItem)) settings[id].onDblClickItem($(this));
-                        else if(settings[id].openOnDblClick) openItemByLink($(this).attr('data-link'));
-                    });
-
-
-                if(!isBlank(item.domProperties)) {
-                    for(domProperty of item.domProperties) {
-                        elemRow.attr('data-' + domProperty.key, domProperty.value);
-                    }
-                }
-
-                if(settings[id].multiSelect) {
-
-                    $('<td></td>').appendTo(elemRow)
-                        .html('<div class="icon icon-check-box xxs"></div>')
-                        .addClass('content-item-check-box')
-                        .click(function(e) {
-                            clickContentItemCheckbox(e, $(this));
-                        });
-            
-                }        
-
-                $('<td></td>').appendTo(elemRow).addClass('tree-color');
-
-                let elemFirstCol = $('<td></td>').appendTo(elemRow).addClass('tree-first-col').addClass('bom-first-col');
-
-                if(item.hasChildren) {
-                    $('<span></span>').appendTo(elemFirstCol).addClass('tree-nav').addClass('icon');
-                    elemRow.addClass('node');
-                } else elemRow.addClass('leaf');
-
-                if(!settings[id].hideNumber    ) $('<span></span>').appendTo(elemFirstCol).addClass('tree-number').html(item.level + '.' + item.number);
-                if(!settings[id].hideDescriptor) $('<span></span>').appendTo(elemFirstCol).addClass('tree-descriptor').html(item.title);
-                if( settings[id].showQuantity  ) $('<span></span>').appendTo(elemRow).addClass('tree-quantity').html(bomQuantity);
-
-                let elemCellLocks = $('<td></td>')
-                    .addClass('tree-icon')
-                    .addClass('bom-column-locks');
-
-                if(settings[id].showRestricted) if(settings[id].showRestricted) elemCellLocks.appendTo(elemRow);
-
-                genBOMRowCells(id, item, elemRow, elemFirstCol);
-
-                if(!item.hasChildren) {
-                    elemRow.addClass('leaf');
-                    if(firstLeaf) elemRow.addClass('first-leaf');
-                    firstLeaf = false;
-                }
-
-                // if(!isBlank(settings[id].selectItems.values)) {
-                //         if(!isBlank(edge.selectItems)) {
-                //                 if(settings[id].selectItems.values.indexOf(edge.selectItems.toLowerCase()) > -1) {
-
-                //                     let selectItem = true;
-
-                //                     if(settings[id].selectUnique) {
-                //                         for(let selectedItem of selectedItems) {
-                //                             if(selectedItem.node.item.link === node.item.link) {
-                //                                 selectItem = false;
-                //                                 break;
-                //                             }
-                //                         }
-                //                     }
-
-                //                     if(selectItem) {
-                //                         selectedItems.push({
-                //                             'node' : node,
-                //                             'edge' : edge
-                //                         })
-                //                     }
-
-                //                 }
-                //             }
-
-                //         }                
-
-            }
-        }
-
-    }
-
-}
-function genBOMRowCells(id, item, elemRow, elemFirstCol) {
-
-    let index = 0;
-
-    for(let column of settings[id].columns) {
-
-        if(column.included) {
-
-            let value      = item.details[column.fieldId];
-            let elemCell   = $('<td></td>');
-            let isEditable = false;
-
-            if(column.hasOwnProperty('editability')) {
-                if(column.editability === 'ALWAYS') {
-                    isEditable = true;
-                }
-            }
-
-            if(!settings[id].hideDescriptor || (index > 0)) {
-                elemCell.appendTo(elemRow);
-            } else {
-                elemCell = $('<span></span>').appendTo(elemFirstCol).addClass('bom-descriptor');
-            }
-
-            if(settings[id].editable && isEditable) {
-
-                if(column.type.title === 'Radio Button') {
-                    column.type.title = 'Single Selection';
-                }
-
-                // column.id = column.fieldId;
-                // let data = [{ id : column.fieldId, value : getBOMCellValue(edge.child, column.__self__.urn, bom.nodes, 'title')}];
-                insertField(settings[id], elemCell, column, item.details, settings[id].picklists, false, false);
-
-            } else {
-
-                // if(column.fieldTab === 'STANDARD_BOM') value = getBOMEdgeValue(edge, column.__self__.urn, null, '');
-                // else value = getBOMCellValue(edge.child, column.__self__.urn, bom.nodes, 'title');
-
-                elemCell.html(value)
-                    .addClass('bom-column-'  + column.fieldId.toLowerCase())
-                    .addClass('tree-column-' + column.fieldId.toLowerCase());
-
-            }
-
-            index++;
-
-        }
-
-    }
-
-}
+//TODO : alignment of genBOMRows and genTreeRows : genBOMRows and genBOMRowCells were removed here, see genTreeRows, genTreeRow and genTreeRowCells in utils.js
 function getSelectedItems(id, bomPartsList) {
 
     if(isBlank(settings[id].selectItems)) return [];
@@ -6058,32 +6491,15 @@ function getSelectedItems(id, bomPartsList) {
 //                         let elemColor = $('<td></td>').appendTo(elemRow).addClass('tree-color');
 //                         let elemFirst = $('<td></td>').appendTo(elemRow).addClass('tree-first-col');
 
-//                         if(settings[id].position) {
-//                             $('<span></span>').appendTo(elemFirst)
-//                                 .addClass('tree-number')
-//                                 .html(edge.depth + '.' + edge.itemNumber);
-//                         }
-
 //                         if(!settings[id].hideDescriptor) {
 //                             $('<span></span>').appendTo(elemFirst)
 //                                 .addClass('bom-descriptor')
 //                                 .html(node.item.title);
 //                         }
 
-//                         if(settings[id].showQuantity) {
-
-//                             $('<td></td>').appendTo(elemRow)
-//                                 .addClass('bom-quantity')
-//                                 .html(bomQuantity);
-
-//                         }
-
 //                         let elemCellLocks = $('<td></td>')
 //                             .addClass('tree-icon')
 //                             .addClass('bom-column-locks');
-
-//                         if(settings[id].showRestricted) elemCellLocks.appendTo(elemRow);
-
 
 //                         elemRow.find('.field-editable').each(function() {
                         
@@ -6190,7 +6606,7 @@ function getSelectedItems(id, bomPartsList) {
 //                         }
 
 //                         if(itemBOM.hasRestricted) {
-//                             if(settings[id].showRestricted) {
+//                             if(settings[id].treeShowRestricted) {
 //                                 $('<span></span>').appendTo(elemCellLocks)
 //                                     .addClass('bom-restricted')
 //                                     .addClass('icon')
@@ -6319,7 +6735,7 @@ function bomDisplayItem(elemItem) {
     
     elemBOM.animate({ scrollTop: top }, 500);
 
-    if(settings[id].path) updateTreePath(elemItem);
+    if(settings[id].treePath) treeUpdatePath(elemItem);
 
 }
 function bomDisplayItemByPartNumber(number, select, deselect) {
@@ -6427,87 +6843,79 @@ function expandBOMParents(level, elem) {
 
 
 // Insert selected BOM items in flat list
-function insertBOMPartsList(link , params) {
+function insertBOMPartsList(link, params) {
 
     if(isBlank(link)) return;
-    if(isBlank(params)) params = {};
 
-    let id = isBlank(params.id) ? 'bom-parts-list' : params.id;
+    const id = getPanelSettings('insertBOMPartsList', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'BOM Parts List'
-    }, [
-        [ 'bomViewName'     , 'Default View' ],
-        [ 'depth'           , 10             ],
-        [ 'hideParents'     , false          ],
-        [ 'revisionBias'    , 'release'      ],
-        [ 'selectItems'     , {}             ],
-        [ 'viewerSelection' , false          ]
-    ]);
+    settings[id].bomPartsList = [];
 
-    settings[id].load = function() { insertBOMPartsListData(id); }
-
-    genPanelTop                    (id, 'partList');
-    genPanelHeader                 (id);
-    genPanelOpenSelectedInPLMButton(id);
-    genPanelSelectionControls      (id);
-    genPanelSearchInput            (id);
-    genPanelResizeButton           (id);
-    genPanelReloadButton           (id);
-    genPanelContents               (id);
+    genPanelElements(id);   
+    
+    $('<select></select>').appendTo(genPanelToolbar(id, 'controls'))
+        .addClass('bom-view-selector')
+        .addClass('button')
+        .attr('id', id + '-view-selector')
+        .change(function() {
+            settings[id].load();
+        });  
 
     insertBOMPartsListDone(id);
-
-    getBOMViewId(settings[id]);
+    getBOMViews(id);
 
 }
 function insertBOMPartsListDone(id) {}
-function getBOMViewId( settings) {
-
-    $.get('/plm/bom-views-and-fields', { link : settings.link, useCache : settings.useCache }, function(response) {
-
-        for(let bomView of response.data) {
-            if(bomView.name === settings.bomViewName) {
-                settings.viewId = bomView.id;
-                settings.viewFields = bomView.fields;
-                settings.load();
-            }
-        }
-
-    });
-
-}
 function insertBOMPartsListData(id) {
 
     settings[id].timestamp = startPanelContentUpdate(id);
-    settings[id].columns   = [];
+    settings[id].viewId    = $('#' +  id + '-view-selector').val();
 
     let params = {
-        link          : settings[id].link,
-        depth         : settings[id].depth,
-        revisionBias  : settings[id].revisionBias,
-        viewId        : settings[id].viewId,
-        timestamp     : settings[id].timestamp
+        link            : settings[id].link,
+        depth           : settings[id].depth,
+        revisionBias    : settings[id].revisionBias,
+        viewId          : settings[id].viewId,
+        timestamp       : settings[id].timestamp,
+        getBOMPartsList : true
     }
 
     $.get('/plm/bom', params, function(response) {
 
         if(stopPanelContentUpdate(response, settings[id])) return;
 
-        let parts = getBOMPartsList(settings[id], response.data);
-        let items = [];
-
-        if(parts.length > 0) {
-            for(let field of parts[0].fields) {
-                if(includePanelTableColumn(field.fieldId, field.displayName, settings[id], settings[id].columns.length)) {
-                    settings[id].columns.push(field);
+        if(settings[id].hasOwnProperty('bomViews')) {
+            for(let view of settings[id].bomViews) {
+                if( settings[id].viewId == view.id) {
+                    settings[id].columns = view.columns;
+                    break;
                 }
             }
         }
 
+        // settings[id].columns.push({
+        //     fieldId : 'PARENT',
+        //     displayName : 'Location'
+        // })
+
+        // let parts = getBOMPartsList(settings[id], response.data);
+        let parts  = response.data.bomPartsList;
+        let items  = [];
+        let parent = '';
+
+        // for(let part of parts) {
+
+        //          if(part.level === 1) parent = part.details.TITLE || '';
+        //     else if(part.level === 2) part.details.PARENT = parent;
+        
+        
+        // }
+
         for(let part of parts) {
 
-            if((!settings[id].hideParents) || (!part.hasChildren)) {
+            if((!settings[id].hideParentNodes) || (!part.hasChildren)) {
+
+                settings[id].bomPartsList.push(part);
 
                 let contentItem = genPanelContentItem(settings[id], {
                     link  : part.link,
@@ -6515,14 +6923,14 @@ function insertBOMPartsListData(id) {
                 });
 
                 for(let field of part.fields) {
-                
-                    if(field.fieldId === common.workspaces.items.fieldIdNumber            ) contentItem.partNumber = field.value;
+
+                    if(field.fieldId === common.workspaces.items.fieldIdNumber) contentItem.partNumber = field.value;
                     if(field.fieldId === settings[id].tileImageFieldId) contentItem.imageId    = field.value;
                     if(field.fieldId === settings[id].tileTitle       ) contentItem.title      = field.value;
                     if(field.fieldId === settings[id].tileSubtitle    ) contentItem.subtitle   = field.value;
                     if(field.fieldId === settings[id].groupBy         ) contentItem.group      = field.value;
-                    if(field.fieldId === 'DESCRIPTOR'                          ) contentItem.descriptor = field.value;
-                    if(field.fieldId === 'WF_CURRENT_STATE'                    ) contentItem.status     = field.value;
+                    if(field.fieldId === 'DESCRIPTOR'                 ) contentItem.descriptor = field.value;
+                    if(field.fieldId === 'WF_CURRENT_STATE'           ) contentItem.status     = field.value;
                 
                     for(let tileDetail of contentItem.details) {
                         if(field.fieldId === tileDetail.fieldId) {
@@ -6544,12 +6952,21 @@ function insertBOMPartsListData(id) {
 
                     }
 
+               
+
                 }
+
+                            // contentItem.data.push({
+                            //     fieldId : 'PARENT',
+                            //     value   : part.details.PARENT
+                            // });                     
 
                 items.push(contentItem);
             }
 
         }
+
+        //settings[id].bomPartsList = parts;
 
         insertBOMPartsListDataDone(id, response);
         finishPanelContentUpdate(id, items);
@@ -6566,30 +6983,9 @@ function insertFlatBOM(link , params) {
 
     if(isBlank(link)) return;
 
-    let id = isBlank(params.id) ? 'flat-bom' : params.id;
+    const id = getPanelSettings('insertFlatBOM', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Flat BOM'
-    }, [
-        [ 'bomViewSelector'    , false ],
-        [ 'fieldIdPartNumber'    , 'NUMBER' ],
-        // [ 'filterEmpty'     , false ],
-        // [ 'counters'        , false ],
-        // [ 'totals'          , false ],
-        // [ 'ranges'          , false ],
-        [ 'depth'           , 10 ],
-        [ 'revisionBias'    , 'release' ],
-        [ 'bomViewName'     , '' ],
-        [ 'bomViewId'       , '' ]
-    ]);
-
-    settings[id].layout = 'table';
-    settings[id].load   = function() { insertFlatBOMData(id); }
-
-    genPanelTop                    (id, 'flat-bom');
-    genPanelHeader                 (id);
-    genPanelOpenSelectedInPLMButton(id);
-    genPanelSelectionControls      (id);
+    genPanelElements(id);      
 
     let elemToolbar = genPanelToolbar(id, 'controls');
 
@@ -6601,11 +6997,6 @@ function insertFlatBOM(link , params) {
         .change(function() {
             insertFlatBOMData(id);
         });
-
-    genPanelSearchInput (id);
-    genPanelResizeButton(id);
-    genPanelReloadButton(id );
-    genPanelContents    (id);
 
     if(settings[id].editable) {
 
@@ -6627,49 +7018,6 @@ function insertFlatBOM(link , params) {
 
     insertFlatBOMDone(id);        
     getBOMViews(id);
-
-
-    //  Set defaults for optional parameters
-    // --------------------------------------
-    // let multiSelect     = false;           // Enables selection of multiple items
-    // let filterEmpty     = false;           // When set to true, adds filter for rows with empty input cells 
-    // let tableHeaders    = true;            // When set to false, the table headers will not be shown
-    // let number          = true;            // When set to true, a counter will be displayed as first column
-    // let descriptor      = true;            // When set to true, the descriptor will be displayed as first table column
-    // let quantity        = false;           // When set to true, the quantity column will be displayed
-    // let hideDetails     = false;           // When set to true, detail columns will be skipped, only the descriptor will be shown
-    // let counters        = true;            // Display counters at bottom to indicate total, selected, filtered and modified items
-    // let totals          = false;           // Enable automatic total calculation for numeric columns, based on selected (or all) items
-    // let ranges          = false;           // Enable automatic range indicators for numeric columns, based on selected (or all) items
-    // let depth           = 10;              // BOM Levels to expand
-    // let revisionBias    = 'release';       // Set BOM configuration to expand [release, working, changeOrder, allChangeOrder]
-    // let bomViewName     = '';              // BOM view of PLM to display (if no value is provided, bomViewId will be used)
-    // let bomViewId       = '';              // BOM view of PLM to display (if no value is provided, the first view available will be used)
-    
-    // if(!isBlank(params.search)        )         search = params.search;
-    // if(!isBlank(params.placeholder)   )    placeholder = params.placeholder;
-    // if(!isBlank(params.filterSelected)) filterSelected = params.filterSelected;
-    // if(!isBlank(params.tableHeaders)  )   tableHeaders = params.tableHeaders;
-    // if(!isBlank(params.number)        )         number = params.number;
-    // if(!isBlank(params.descriptor)    )     descriptor = params.descriptor;
-    // if(!isBlank(params.quantity)      )       quantity = params.quantity;
-    // if(!isBlank(params.totals)        )         totals = params.totals;
-    // if(!isBlank(params.ranges)        )         ranges = params.ranges;
-
-        // $('<div></div>').appendTo($('#' + id + '-toolbar'))
-            // .addClass('button') 
-            // .addClass('with-icon') 
-            // .addClass('icon-filter') 
-            // .addClass('flat-bom-counter') 
-            // .html('0 rows selected')
-            // .hide()
-            // .click(function() {
-            //     $(this).toggleClass('selected');
-            //     filterFlatBOMByCounter($(this));
-            // });
-      
-
-    // } else { elemTop.addClass('no-header'); }
 
 }
 function insertFlatBOMDone(id) {}
@@ -6936,38 +7284,161 @@ function insertFlatBOMDataDone(id, data) {}
 // }
 
 
+// Insert BOM Cache Roots
+function insertBOMCacheRoots(link, params) {
+
+    if(isBlank(link)) return;
+
+    const id = getPanelSettings('insertBOMCacheRoots', params, { link : link });
+    
+    genPanelElements(id);     
+    insertBOMCacheRootsDone(id);
+
+    settings[id].load();
+
+}
+function insertBOMCacheRootsData(id) {
+
+    settings[id].timestamp = startPanelContentUpdate(id);
+
+    let params = {
+        link      : settings[id].link,
+        timestamp : settings[id].timestamp
+    }
+
+    let requests = [
+        $.get('/bom-cache/where-used', params),
+        $.get('/plm/workspaces', { useCache : true } )
+    ]
+
+    Promise.all(requests).then(function(responses) {
+
+        console.log(responses);
+
+        if(stopPanelContentUpdate(responses[0], settings[id])) return;
+
+        let items           = [];
+        let listWorkspaces  = [];
+        let listLifecycles  = [];
+        let columns         = [
+            { displayName : 'Item',      fieldId : 'item'      },
+            { displayName : 'Lifecycle', fieldId : 'lifecycle' },
+            { displayName : 'Quantity',  fieldId : 'quantity'  },
+            { displayName : 'Hierarchy', fieldId : 'hierarchy' }
+        ]
+
+
+        for(let column of columns) {
+            if(includePanelTableColumn(column.fieldId, column.displayName, settings[id], settings[id].columns.length)) {
+                settings[id].columns.push(column);
+            }
+        }
+
+        for(let item of responses[0].data) {
+
+            let workspace     = '';
+            let linkWorkspace = item.link.split('/items/')[0];
+
+            for(let ws of responses[1].data.items) {
+                if(linkWorkspace === ws.link) {
+                    workspace = ws.title;
+                    break;
+                }
+            }
+
+            if((settings[id].workspacesIn.length === 0) || ( settings[id].workspacesIn.includes(workspace))) {
+                if((settings[id].workspacesEx.length === 0) || (!settings[id].workspacesEx.includes(workspace))) {
+
+                    let lifecycle   = '';
+                    // let quantity    = '';
+
+                    // for(let field of node.fields) {
+                    //             if(field.title === 'QUANTITY' ) quantity  = field.value;
+                    //     else if(field.title === 'LIFECYCLE') lifecycle = field.value;
+                    // }
+
+                    // let path = [];
+
+                    if(!listWorkspaces.includes(workspace)) listWorkspaces.push(workspace);
+                    if(!listLifecycles.includes(lifecycle)) listLifecycles.push(lifecycle);
+                    
+                    // getRootChildren(path, responses[0].data.edges, responses[0].data.nodes, node.item.urn, 1);
+
+                    let contentItem = genPanelContentItem(settings[id], {
+                        link        : item.link,
+                        title       : item.title,
+                        subtitle    : workspace,
+                    });
+
+                    // contentItem.path = path;
+
+                    contentItem.data = [
+                        { fieldId : 'item'       , value : item.title },
+                        // { fieldId : 'lifecycle'  , value : lifecycle       },
+                        // { fieldId : 'quantity'   , value : quantity        },
+                        { fieldId : 'hierarchy'  , value : ''              }
+                    ];
+        
+                    contentItem.filters = [
+                        { key : 'lifecycle', value : lifecycle },
+                        { key : 'workspace', value : workspace }
+                    ];                                
+
+                    items.push(contentItem);
+
+                }
+            }
+
+        }
+
+        sortArray(listLifecycles, 0);
+        sortArray(listWorkspaces, 0);
+        setPanelFilterOptions(id, 'lifecycle', listLifecycles);
+        setPanelFilterOptions(id, 'workspace', listWorkspaces);
+        finishPanelContentUpdate(id, items);
+        insertRootParentsDataDone(id, responses[0].data);
+           
+    });
+    
+}
+function getRootChildren(path, edges, nodes, parent, level) {
+
+    for(let edge of edges) {
+
+        if(parent === edge.child) {
+
+            for(let node of nodes) {
+                if(parent === node.item.urn) {
+                    path.push({
+                        level : level,
+                        link : node.item.link,
+                        title : node.item.title
+                    });
+                }
+            }
+
+            getRootChildren(path, edges, nodes, edge.parent, level + 1);
+
+        }
+
+    }
+
+}
+function insertBOMCacheRootsDone(id) {}
+function insertBOMCacheRootsDataDone(id, data) {}
+
+
+
 // Insert Where Used root items
 function insertRootParents(link, params) {
 
     if(isBlank(link)) return;
 
-    let id = isBlank(params.id) ? 'roots' : params.id;
+    const id = getPanelSettings('insertRootParents', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Root Parents',
-        layout      : 'table',
-        tileIcon    : 'icon-link'
-    }, [
-        [ 'depth'             , 10   ],
-        [ 'filterByLifecycle' , true ],
-        [ 'filterByWorkspace' , true ]
-    ]);
-
-    settings[id].load = function() { insertRootParentsData(id); }
-
-    genPanelTop                    (id, 'roots');
-    genPanelHeader                 (id);
-    genPanelOpenSelectedInPLMButton(id);
-    genPanelSelectionControls      (id);
-    genPanelFilterSelect           (id, 'filterByLifecycle', 'lifecycle', 'All Lifecycles');
-    genPanelFilterSelect           (id, 'filterByWorkspace', 'workspace', 'All Workspaces');
-    genPanelSearchInput            (id);
-    genPanelResizeButton           (id);
-    genPanelReloadButton           (id);
-    genPanelContents               (id);
-
+    genPanelElements(id);     
     insertRootParentsDone(id);
-    
+
     settings[id].load();
 
 }
@@ -7155,35 +7626,14 @@ function insertParents(link, params) {
 
     if(isBlank(link)) return;
 
-    let id = isBlank(params.id) ? 'parents' : params.id;
+    const id = getPanelSettings('insertParents', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Parents',
-        layout      : 'list',
-        tileIcon    : 'icon-product'
-    }, [
-        [ 'displayParentsBOM', false ],
-        [ 'filterByLifecycle', false ],
-        [ 'filterByWorkspace', false ],
-        [ 'afterParentBOMCompletion', function(id) {} ]
-    ]);
+    genPanelElements(id);     
 
-    settings[id].expand = settings[id].displayParentsBOM;
-    settings[id].load = function() { insertParentsData(id); }
+    settings[id].tileToggle               = settings[id].displayParentsBOM;
+    settings[id].afterParentBOMCompletion = params.afterParentBOMCompletion || function(id) {};
 
-    genPanelTop                    (id, 'parents');
-    genPanelHeader                 (id);
-    genPanelOpenSelectedInPLMButton(id);
-    genPanelSelectionControls      (id);
-    genPanelFilterSelect           (id, 'filterByLifecycle', 'lifecycle', 'All Lifecycles');
-    genPanelFilterSelect           (id, 'filterByWorkspace', 'workspace', 'All Workspaces');
-    genPanelSearchInput            (id);
-    genPanelResizeButton           (id);
-    genPanelReloadButton           (id);
-    genPanelContents               (id);
-
-    insertParentsDone(id);
-    
+    insertParentsDone(id);    
     settings[id].load();
 
 }
@@ -7331,33 +7781,9 @@ function insertBOMChanges(link, params) {
 
     if(isBlank(link)) return;
 
-    let id = isBlank(params.id) ? 'changes' : params.id;
+    const id = getPanelSettings('insertBOMChanges', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Changed BOM Items',
-        layout      : 'list',
-        tileIcon    : 'icon-product'
-    }, [
-        [ 'depth'             , 10   ],
-        [ 'filterByLifecycle' , true ],
-        [ 'filterByWorkspace' , true ],
-        [ 'limit'             , 250  ],
-        [ 'wsIdChangesProcess', '78' ]
-    ]);
-
-    settings[id].load = function() { insertBOMChangesData(id); }
-
-    genPanelTop                    (id, 'changes');
-    genPanelHeader                 (id);
-    genPanelOpenSelectedInPLMButton(id);
-    genPanelSelectionControls      (id);
-    genPanelFilterSelect           (id, 'filterByLifecycle', 'lifecycle', 'All Lifecycles');
-    genPanelFilterSelect           (id, 'filterByWorkspace', 'workspace', 'All Workspaces');
-    genPanelSearchInput            (id);
-    genPanelResizeButton           (id);
-    genPanelReloadButton           (id);
-    genPanelContents               (id);
-
+    genPanelElements(id);       
     insertBOMChangesDone(id);
 
     settings[id].load();
@@ -7478,8 +7904,10 @@ function insertViewer(link, params) {
     settings[id].suffixPrimaryFile = common.viewer.suffixPrimaryFile  || ['.iam.dwf', '.iam.dwfx', '.ipt.dwf', '.ipt.dwfx'];
     settings[id].extensionsIn      = common.viewer.extensionsIncluded || ['dwf', 'dwfx', 'nwd', 'iam', 'ipt', 'stp', 'step', 'sldprt', 'pdf'];
     settings[id].extensionsEx      = common.viewer.extensionsExcluded || [];
-    settings[id].restartViewer     = params.restartViewer || false;
-    settings[id].features          = params.features || {
+    settings[id].isComponent       = params.isComponent     || false;
+    settings[id].restartViewer     = params.restartViewer   || false;
+    settings[id].afterCompletion   = params.afterCompletion || function(id) {}
+    settings[id].features          = params.features        || {
         contextMenu   : true,
         cube          : false,
         orbit         : false,
@@ -7488,8 +7916,8 @@ function insertViewer(link, params) {
         measure       : true,
         section       : true,
         explodedView  : true,
-        modelBrowser  : false,
-        properties    : false,
+        modelBrowser  : true,
+        properties    : true,
         settings      : false,
         fullscreen    : true,
         markup        : false,
@@ -7537,6 +7965,7 @@ function insertViewer(link, params) {
     $.post('/plm/get-viewables', { 
 
         link              : link, 
+        isComponent       : settings[id].isComponent,
         fileId            : fileId, 
         filename          : filename, 
         suffixPrimaryFile : settings[id].suffixPrimaryFile, 
@@ -7600,9 +8029,9 @@ function insertViewerMarkups(contentId, link, params, sections, fields) {
 
     }
     
-    params.id             = contentId + '-viewer';
-    params.restartViewer  = true;
-    viewerFeatures.markup = true;
+    params.id            = contentId + '-viewer';
+    params.restartViewer = true;
+    params.features      = { markup : true };
 
     insertViewer(linkViewable, params);
     
@@ -7649,14 +8078,15 @@ function insertViewerMarkups(contentId, link, params, sections, fields) {
                 $('#' + response.params.fieldId).removeClass('placeholder');
 
                 let canvas = document.getElementById(response.params.fieldId);
-                    // canvas.width  = 100;
                     canvas.height = 80;
 
                 let ctx  = canvas.getContext('2d');
                 let img = new Image();
                     img.src = response.data.url;
                     img.onload = function() {
-                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        let imgWidth =  (img.naturalWidth / img.naturalHeight * 80);
+                        canvas.width = imgWidth;
+                        ctx.drawImage(img, 0, 0, (img.naturalWidth / img.naturalHeight * 80), canvas.height);
                     };
             
             });
@@ -7694,32 +8124,10 @@ function insertManagedItems(link, params) {
 
     if(isBlank(link)) return;
 
-    let id = isBlank(params.id) ? 'managed-items' : params.id;
+    const id = getPanelSettings('insertManagedItems', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Managed Items',
-        layout      : 'table',
-        tileIcon    : 'icon-product'
-    }, [
-        [ 'filterByLifecycle'   , true  ],
-        [ 'filterByWorkspace'   , true  ],
-        [ 'hideButtonDisconnect', false ]
-    ]);
-
-    settings[id].load = function() { insertManagedItemsData(id); }
-
-    genPanelTop                    (id, 'managed-items');
-    genPanelHeader                 (id);
-    genPanelOpenSelectedInPLMButton(id);
-    genPanelDisconnectButton       (id, function() { removeManagedItems(id); } );
-    genPanelSelectionControls      (id);
-    genPanelFilterSelect           (id, 'filterByLifecycle', 'lifecycle', 'All Lifecycle Transitions');
-    genPanelFilterSelect           (id, 'filterByWorkspace', 'workspace', 'All Workspaces');
-    genPanelSearchInput            (id);
-    genPanelResizeButton           (id);
-    genPanelReloadButton           (id);
-    genPanelContents               (id);
-
+    genPanelElements(id);       
+    genPanelDisconnectButton(id, function() { removeManagedItems(id); } );
     insertManagedItemsDone(id);
     
     settings[id].load();
@@ -7888,82 +8296,48 @@ function insertManagedItemsDataDone(id, items, fields) {}
 // Insert related processes
 function insertChangeProcesses(link, params, data) {
 
-    if(isBlank(link  )) return;
-    if(isBlank(params)) params = {};
-    if(isBlank(data  )) data   = {};
+    if(isBlank(link)) return;
+    if(isBlank(data)) data = {};    
 
-    let id = isBlank(params.id) ? 'processes' : params.id;
+    const id = getPanelSettings('insertChangeProcesses', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Processes',
-        layout      : 'list',
-        tileIcon    : 'icon-status'
-    },[
-        [ 'filterByStatus'           , false ],
-        [ 'filterByWorkspace'        , false ],
-        [ 'createId'                 , 'create' ],
-        [ 'createHeaderLabel'        , 'Create Process' ],
-        [ 'createButtonLabel'        , 'Create New' ],
-        [ 'createSectionsIn'         , [] ],
-        [ 'createSectionsEx'         , [] ],
-        [ 'createFieldsIn'           , [] ],
-        [ 'createFieldsEx'           , [] ],
-        [ 'createWorkspaceIds'       , [] ],
-        [ 'createWorkspaceNames'     , [] ],
-        [ 'createContextItem'        , '' ], // '/api/v3/workspaces/57/items/12345'
-        [ 'createContextItems'       , [] ], // ['/api/v3/workspaces/57/items/12345']
-        [ 'createContextItemField'   , '' ], // 'AFFECTED_ITEM'
-        [ 'createContextItemsField'  , [] ], // 'AFFECTED_ITEMS'
-        [ 'createContextItemFields'  , [] ], // ['AFFECTED_ITEM', 'RELATED_ITEM']
-        [ 'createViewerImageFields'  , [] ], // 'IMAGE_1'
-        [ 'createPerformTransition'  , '' ], // 'SUBMIT'
-        [ 'createConnectAffectedItem', true ]
-    ]);
+    genPanelElements(id);         
 
     settings[id].permissions        = data.permissions        || [];
     settings[id].workspaces         = data.workspaces         || [];
     settings[id].relatedWorkspaces  = data.relatedWorkspaces  || [];
     settings[id].relatedPermissions = data.relatedPermissions || [];
-    settings[id].load               = function() { insertChangeProcessesData(id); }
-
-    genPanelTop                    (id, 'processes');
-    genPanelHeader                 (id);
-    genPanelOpenSelectedInPLMButton(id);
-    genPanelSelectionControls      (id);
-    genPanelFilterSelect           (id, 'filterByStatus'   , 'status'   , 'All States'    );
-    genPanelFilterSelect           (id, 'filterByWorkspace', 'workspace', 'All Workspaces');
-    genPanelSearchInput            (id);
-    genPanelResizeButton           (id);
-    genPanelReloadButton           (id);
-    genPanelContents               (id);
 
     if(settings[id].editable) {
 
-        genPanelActionButton(id, 'create', settings[id].createButtonLabel, 'Create new process', function() {
+        let elemCreate = genPanelActionButton(id, 'create', settings[id].createButtonLabel, settings[id].createButtonTitle, function() {
             insertCreate(settings[id].createWorkspaceNames, settings[id].createWorkspaceIds, {
-                id                  : settings[id].createId,
-                headerLabel         : settings[id].createHeaderLabel,
-                sectionsIn          : settings[id].createSectionsIn,
-                sectionsEx          : settings[id].createSectionsEx,
-                fieldsIn            : settings[id].createFieldsIn,
-                fieldsEx            : settings[id].createFieldsEx,
-                contextId           : id,
-                contextItem         : settings[id].link,
-                contextItem         : settings[id].createContextItem,
-                contextItems        : settings[id].createContextItems,
-                contextItemField    : settings[id].createContextItemField,
-                contextItemsField   : settings[id].createContextItemsField,
-                contextItemFields   : settings[id].createContextItemFields,
-                viewerImageFields   : settings[id].createViewerImageFields,
-                performTransition   : settings[id].createPerformTransition,
-                afterCreation       : function(createId, createLink, data, id) { afterChangeProcessCreation(createId, createLink, id); }
+                id                      : settings[id].createId,
+                headerLabel             : settings[id].createHeaderLabel,
+                hideSections            : settings[id].createHideSections,
+                sectionsIn              : settings[id].createSectionsIn,
+                sectionsEx              : settings[id].createSectionsEx,
+                fieldsIn                : settings[id].createFieldsIn,
+                fieldsEx                : settings[id].createFieldsEx,
+                contextPanelId          : id,
+                createContextItem       : settings[id].link,
+                createContextItem       : settings[id].createContextItem,
+                createContextItemField  : settings[id].createContextItemField,
+                createContextItemFields : settings[id].createContextItemFields,
+                createContextItems      : settings[id].createContextItems,
+                createContextItemsField : settings[id].createContextItemsField,
+                createFieldValues       : settings[id].createFieldValues,
+                createViewerImageFields : settings[id].createViewerImageFields,
+                createPerformTransition : settings[id].createPerformTransition,
+                afterCreation           : function(createId, createLink, data, id) { console.log(id); afterChangeProcessCreation(createId, createLink, id); }
             });
         }).addClass('panel-action-create').addClass('default');
+
+        if(settings[id].createButtonIcon !== '') elemCreate.addClass('with-icon').addClass(settings[id].createButtonIcon);
 
     }
 
     insertChangeProcessesDone(id);
-    
     settings[id].load();
 
 }
@@ -7979,7 +8353,7 @@ function insertChangeProcessesData(id, linkNew) {
         requestor : requestor
     }
 
-    let requests = [ $.get('/plm/changes', params) ]
+    let requests = [ $.get('/plm/changes', params) ];
 
     if(settings[id].workspaces.length === 0) requests.push($.get('/plm/workspaces', { useCache : settings[id].useCache }));
     
@@ -8098,6 +8472,11 @@ function insertChangeProcessesData(id, linkNew) {
 }
 function afterChangeProcessCreation(createId, createLink, id) {
 
+    console.log(createId);
+    console.log(createLink);
+    console.log(id);
+    console.log(settings);
+
     if(!settings[id].createConnectAffectedItem) return;
 
     let link = settings[id].link;
@@ -8113,37 +8492,14 @@ function insertChangeProcessesDataDone(id, data) {}
 
 
 // Insert Project tab data
-function insertProject(link, params) {
+function insertProject(link, params, data) {
 
     if(isBlank(link)) return;
+    if(isBlank(data)) data = {};    
 
-    let id = isBlank(params.id) ? 'project' : params.id;
+    const id = getPanelSettings('insertProject', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Timeline',
-        layout      : 'list',
-        tileIcon    : 'icon-calendar'
-    },[
-        [ 'filterByStatus'         , false ],
-        [ 'filterByWorkspace'      , false ],
-        [ 'hideButtonCreate'       , false ],
-        [ 'hideButtonDisconnect'   , false ],
-        [ 'multiSelect'            , true ],
-        [ 'createId'               , 'create' ],
-        [ 'createHeaderLabel'      , 'Create Process' ],
-        [ 'createHideSections'     , false ],
-        [ 'createSectionsIn'       , [] ],
-        [ 'createSectionsEx'       , [] ],
-        [ 'createFieldsIn'         , [] ],
-        [ 'createFieldsEx'         , [] ],
-        [ 'createWorkspaceIds'     , [] ],
-        [ 'createWorkspaceNames'   , [] ],
-        [ 'createContextItemField' , null ], // ['/api/v3/workspaces/57/items/12345']
-        [ 'createContextItems'     , [] ], // ['/api/v3/workspaces/57/items/12345']
-        [ 'createContextItemFields', [] ], // ['AFFECTED_ITEM']
-        [ 'createViewerImageFields', [] ], // 'IMAGE_1'
-        [ 'createToggles'          , false ]    
-    ]);
+    genPanelElements(id);
 
     if(settings[id].stateColors.length === 0) {
         settings[id].stateColors = [
@@ -8154,18 +8510,9 @@ function insertProject(link, params) {
         ]
     }
 
-    settings[id].load = function() { insertProjectData(id); }
-
-    genPanelTop                    (id, 'project');
-    genPanelHeader                 (id);
-    genPanelOpenSelectedInPLMButton(id);
-    genPanelSelectionControls      (id);
-    genPanelFilterSelect           (id, 'filterByStatus'   , 'status'   , 'All States'    );
-    genPanelFilterSelect           (id, 'filterByWorkspace', 'workspace', 'All Workspaces');
-    genPanelSearchInput            (id);
-    genPanelResizeButton           (id);
-    genPanelReloadButton           (id);
-    genPanelContents               (id);
+    settings[id].permissions        = data.permissions        || [];
+    settings[id].relatedWorkspaces  = data.relatedWorkspaces  || [];
+    settings[id].relatedPermissions = data.relatedPermissions || [];    
 
     if(settings[id].editable) {
 
@@ -8203,8 +8550,10 @@ function insertProjectData(id, linkNew) {
 
         if(stopPanelContentUpdate(responses[0], settings[id])) return;
 
-        settings[id].columns     = [];
-        settings[id].permissions = getResponseFromResponses(responses, '/plm/permissions').data;
+        settings[id].columns = [];
+
+        if(settings[id].permissions.length       === 0) settings[id].permissions       = getResponseFromResponses(responses, '/plm/permissions'       ).data;
+        if(settings[id].relatedWorkspaces.length === 0) settings[id].relatedWorkspaces = getResponseFromResponses(responses, '/plm/related-workspaces').data;
 
         let items           = [];
         let listWorkspaces  = [];
@@ -8357,28 +8706,9 @@ function insertRelationships(link, params) {
     
     if(isBlank(link)) return;
 
-    let id = isBlank(params.id) ? 'relationships' : params.id;
+    const id = getPanelSettings('insertRelationships', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Relationships',
-        layout      : 'list',
-        tileIcon    : 'icon-link'
-    }, [
-        [ 'filterByWorkspace', true ]
-    ]);
-
-    settings[id].load = function() { insertRelationshipsData(id); }
-
-    genPanelTop                    (id, 'managed-items');
-    genPanelHeader                 (id);
-    genPanelOpenSelectedInPLMButton(id);
-    genPanelSelectionControls      (id);
-    genPanelFilterSelect           (id, 'filterByWorkspace', 'workspace', 'All Workspaces');
-    genPanelSearchInput            (id);
-    genPanelResizeButton           (id);
-    genPanelReloadButton           (id);
-    genPanelContents               (id);
-
+    genPanelElements(id);
     insertRelationshipsDone(id);
 
     settings[id].load();
@@ -8393,9 +8723,17 @@ function insertRelationshipsData(id) {
         timestamp   : settings[id].timestamp
     }
 
-    $.get('/plm/relationships', params, function(response) {
+    let requests = [ $.get('/plm/relationships', params) ];
+
+    if(settings[id].headerLabel == 'descriptor') requests.push($.get('/plm/details', { link : settings[id].link } )); 
+
+    Promise.all(requests).then(function(responses) {
+
+        let response = responses[0];
 
         if(stopPanelContentUpdate(response, settings[id])) return;
+
+        if(settings[id].headerLabel == 'descriptor') settings[id].descriptor  = getResponseFromResponses(responses, '/plm/details').data.title;
 
         settings[id].columns = [];
 
@@ -8475,32 +8813,10 @@ function insertRelationshipsDataDone(id, data) {}
 function insertSourcing(link, params) {
 
     if(isBlank(link)) return;
-    if(isBlank(params)) params = {};
 
-    let id = isBlank(params.id) ? 'sourcing' : params.id;
+    const id = getPanelSettings('insertSourcing', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Sourcing',
-        layout      : 'table'
-    }, [
-        [ 'filterBySupplier'    , false ],
-        [ 'filterByManufacturer', false ],
-        [ 'groupBy'             , ''    ]
-    ]);
-
-    settings[id].load   = function() { insertSourcingData(id); }
-
-    genPanelTop            (id, 'sourcing');
-    genPanelHeader         (id);
-    genPanelBookmarkButton (id);
-    genPanelOpenInPLMButton(id);
-    genPanelFilterSelect   (id, 'filterBySupplier', 'supplier', 'All Suppliers');
-    genPanelFilterSelect   (id, 'filterByManufacturer', 'manufacturer', 'All Manufacturers');
-    genPanelSearchInput    (id);
-    genPanelResizeButton   (id);
-    genPanelReloadButton   (id);
-    genPanelContents       (id);
-
+    genPanelElements(id);    
     insertSourcingDone(id);
 
     settings[id].load();
@@ -8620,26 +8936,11 @@ function insertWorkflowHistory(link, params) {
 
     if(isBlank(link)) return;
 
-    let id = isBlank(params.id) ? 'workflow-history' : params.id;
+    const id = getPanelSettings('insertWorkflowHistory', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Workflow History',
-    }, [
-        [ 'showNextTransitions', true ],
-        [ 'finalStates'        , ['Complete', 'Completed', 'Closed', 'Done'] ],
-        [ 'transitionsIn'      , [] ],
-        [ 'transitionsEx'      , ['Cancel', 'Delete'] ]
-    ]);
+    genPanelElements(id);    
 
-    settings[id].load = function() { insertWorkflowHistoryData(id); }
-
-    genPanelTop            (id, 'processes');
-    genPanelHeader         (id);
-    genPanelOpenInPLMButton(id);
-    genPanelSearchInput    (id);
-    genPanelResizeButton   (id);
-    genPanelReloadButton   (id);
-    genPanelContents       (id).addClass('workflow-history-content').removeClass('list');
+    $('#' + id + '-content').addClass('workflow-history-content').removeClass('list');
 
     insertWorkflowHistoryDone(id);
 
@@ -8902,23 +9203,9 @@ function insertRevisions(link, params) {
     
     if(isBlank(link)) return;
 
-    let id = isBlank(params.id) ? 'revisions' : params.id;
+    const id = getPanelSettings('insertRevisions', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Revisions',
-        layout      : 'table',
-        tileIcon    : 'icon-product',
-        number      : false
-    }, []);
-
-    settings[id].load = function() { insertRevisionsData(id); }
-
-    genPanelTop                    (id, 'revisions');
-    genPanelHeader                 (id);
-    genPanelOpenSelectedInPLMButton(id);
-    genPanelReloadButton           (id);
-    genPanelContents               (id);
-
+    genPanelElements(id);    
     insertRevisionsDone(id);
 
     settings[id].load();
@@ -8990,32 +9277,11 @@ function insertChangeLog(link, params) {
 
     if(isBlank(link)) return;
 
-    let id = isBlank(params.id) ? 'change-log' : params.id;
+    const id = getPanelSettings('insertChangeLog', params, { link : link });
     
-    settings[id] = getPanelSettings(link, params, {
-        headerLabel : 'Change Log',
-        textNoData  : 'No change log entries found'
-    }, [
-        [ 'filterByUser'  , true ],
-        [ 'filterByAction', true ],
-        [ 'actionsIn'     , []   ],
-        [ 'actionsEx'     , []   ],
-        [ 'usersIn'       , []   ],
-        [ 'usersEx'       , []   ],
-    ]);
+    genPanelElements(id);   
 
     settings[id].layout = 'table';
-    settings[id].load   = function() {  insertChangeLogData(id); }
-
-    genPanelTop            (id, 'managed-items', []);
-    genPanelHeader         (id);
-    genPanelOpenInPLMButton(id);
-    genPanelFilterSelect   (id, 'filterByUser', 'user', 'All Users');
-    genPanelFilterSelect   (id, 'filterByAction', 'action', 'All Actions');
-    genPanelSearchInput    (id);
-    genPanelResizeButton   (id);
-    genPanelReloadButton   (id);
-    genPanelContents       (id);
 
     insertChangeLogDone(id);
 
@@ -9027,13 +9293,19 @@ function insertChangeLogData(id) {
     settings[id].timestamp = startPanelContentUpdate(id);
 
     let params = {
-        link        : settings[id].link,
-        timestamp   : settings[id].timestamp
+        link      : settings[id].link,
+        timestamp : settings[id].timestamp
     }
 
-    $.get('/plm/logs', params, function(response) {
+    let requests = [$.get('/plm/logs', params)];
 
-        if(stopPanelContentUpdate(response, settings[id])) return;
+    if(settings[id].headerLabel == 'descriptor') requests.push($.get('/plm/details', params));
+
+    Promise.all(requests).then(function(responses) {
+
+        if(stopPanelContentUpdate(responses[0], settings[id])) return;
+
+        if(responses.length > 1) settings[id].descriptor = responses[1].data.title;
 
         let number      = 1;
         let elemContent = $('#' + id + '-content'); 
@@ -9058,7 +9330,7 @@ function insertChangeLogData(id) {
 
         if(settings[id].tableHeaders) elemTHead.appendTo(elemTable);
 
-        for(let entry of response.data) {
+        for(let entry of responses[0].data) {
 
             let user        = entry.user.title;
             let action      = entry.action.shortName;
@@ -9087,12 +9359,12 @@ function insertChangeLogData(id) {
 
                                 for(let detail of entry.details) {
 
-                                    let elemDetail = $('<div></div>').appendTo(elemDetails);
-                                        elemDetail.append($('<span class="change-log-detail-field">' + detail.fieldName + '</span>'));
-                                        elemDetail.append('<span>changed from</span>');
-                                        elemDetail.append($('<span class="change-log-detail-old">' + detail.oldValue + '</span>'));
-                                        elemDetail.append('<span>to</span>');
-                                        elemDetail.append($('<span class="change-log-detail-new">' + detail.newValue + '</span>'));
+                                    $('<div></div>').appendTo(elemDetails)
+                                        .append($('<span class="change-log-detail-field">' + detail.fieldName + '</span>'))
+                                        .append('<span>changed from</span>')
+                                        .append($('<span class="change-log-detail-old">' + detail.oldValue + '</span>'))
+                                        .append('<span>to</span>')
+                                        .append($('<span class="change-log-detail-new">' + detail.newValue + '</span>'));
 
                                 }
 
@@ -9140,7 +9412,7 @@ function insertChangeLogData(id) {
         setPanelFilterOptions(id, 'user', listUsers);
         setPanelFilterOptions(id, 'action', listActions);
         finishPanelContentUpdate(id);
-        insertChangeLogDataDone(id, response);
+        insertChangeLogDataDone(id, responses[0]);
    
     });
     
@@ -9155,33 +9427,28 @@ function insertChangeLogDataDone(id, data) {}
 function insertItemSummary(link, params) {
 
     if(isBlank(link)) return;
-    if(isBlank(params)) params = {};
 
-    let id = isBlank(params.id) ? 'item' : params.id;
-    let selectedTab = (isBlank(settings[id])) ? '' : settings[id].selectedTab;
+    const id = getPanelSettings('insertItemSummary', params, { link : link });
+    
+    genPanelElements(id);  
+    
+    // let id = isBlank(params.id) ? 'item' : params.id;
+    // let selectedTab = (isBlank(settings[id])) ? '' : settings[id].selectedTab;
 
-    settings[id] = getPanelSettings(link, params, {}, [
-        [ 'bookmark'        , false ],
-        [ 'className'       , ''    ],
-        [ 'cloneable'       , false ],
-        [ 'contents'        , [ { type : 'details', params : { id : 'item-section-details' } } ] ],
-        [ 'layout'          , 'tabs'],
-        [ 'hideSubtitle'    , false ],
-        [ 'hideCloseButton' , false ],
-        [ 'includeViewer'   , false ],
-        [ 'saveTabSelection', false ],
-        [ 'statesColors'    , []    ],
-        [ 'surfaceLevel'    , null  ],
-        [ 'toggleBodyClass' , ''    ],
-        [ 'workflowActions' , false ],
-        [ 'wrapControls'    , false ],
-        [ 'onClickClose'    , function(id, link) { } ],
-        [ 'afterCloning'    , function(id, link) { console.log('New item link : ' + link ); } ]
-    ]);
+    // settings[id] = getPanelSettings('insertItemSummary', params, {}, [
+    //     [ 'link', link ],
+    //     [ 'className'       , ''    ],
+    //     [ 'statesColors'    , []    ],
+    //     [ 'surfaceLevel'    , null  ],
+    //     [ 'toggleBodyClass' , ''    ],
+    //     [ 'onClickClose'    , function(id, link) { } ],
+    // ]);
 
-    settings[id].wsId        = link.split('/')[4];
-    settings[id].load        = function() { setItemSummaryData(id); }
-    settings[id].selectedTab = selectedTab;
+    settings[id].wsId         = link.split('/')[4];
+    settings[id].onClickClose = params.onClickClose || function(id, link) { };
+    settings[id].afterCloning = params.afterCloning || function(id, link) { };
+    settings[id].load         = function() { setItemSummaryData(id); }
+    // settings[id].selectedTab = selectedTab;
 
     let elemItemTop = $('#' + id);
 
@@ -9243,10 +9510,11 @@ function insertItemSummary(link, params) {
        elemItemSummary.html('');
        elemItemContent.html('');
 
-    genPanelBookmarkButton (id);
-    genPanelCloneButton    (id);
-    genPanelOpenInPLMButton(id);
-    genPanelReloadButton   (id);
+    genPanelBookmarkButton  (id);
+    genPanelCloneButton     (id);
+    genPanelOpenInPLMButton (id);
+    genPanelReloadButton    (id);
+    genPanelMaximizeMinimize(id);
 
     if(settings[id].workflowActions) {
         if(elemItemWorkflowActions.length === 0) {
@@ -9273,7 +9541,7 @@ function insertItemSummary(link, params) {
         }
     }
 
-    switch(settings[id].layout) {
+    switch(settings[id].summaryLayout) {
 
         case 'dashboard':
             elemItemTop.addClass('with-panels');
@@ -9307,10 +9575,10 @@ function insertItemSummary(link, params) {
         elemTopTitle.html(settings[id].headerTopLabel);
     }
 
+    elemItemControls.show();
+
     if(settings[id].wrapControls) elemItemTop.addClass('wrap-controls');
     if(settings[id].hideSubtitle) elemItemTop.addClass('no-sub-title');
-
-    if(!isBlank(settings[id].toggleBodyClass)) $('body').addClass(settings[id].toggleBodyClass);
 
     insertItemSummaryDone(id);
 
@@ -9462,7 +9730,7 @@ function insertItemSummaryContents(id, details, fields, tabs) {
         $('#' + id).removeClass('includes-viewer');
     }
 
-    for(let content of settings[id].contents) {
+    for(let content of settings[id].summaryContents) {
 
         if(isBlank(content.params)) content.params = {};
 
@@ -9480,7 +9748,7 @@ function insertItemSummaryContents(id, details, fields, tabs) {
             } else link = content.link;
         }
 
-        if(settings[id].layout === 'sections') {
+        if(settings[id].summaryLayout === 'sections') {
             content.params.headerToggle = true;
         }
 
@@ -9537,13 +9805,12 @@ function insertItemSummaryContents(id, details, fields, tabs) {
                 if(isBlank(content.params.fieldIdViewable)) {
                     if(tabsAccessible.includes('PART_ATTACHMENTS')) {
                         insertItemSummaryContentTab(id, contentId, 'Viewer', content.params, isFirst);
-                        if(settings[id].layout !== 'tabs') insertViewer(settings[id].link, content.params);
+                        if(settings[id].summaryLayout !== 'tabs') insertViewer(settings[id].link, content.params);
                     }
                 } else {
                     settings[id].linkViewable = getSectionFieldValue(details.sections, content.params.fieldIdViewable, '', 'link');
                     insertItemSummaryContentTab(id, contentId, 'Viewer', content.params, isFirst);
-                    viewerFeatures.markup = true;
-                    if(settings[id].layout !== 'tabs') insertViewer(settings[id].linkViewable, content.params);
+                    if(settings[id].summaryLayout !== 'tabs') insertViewer(settings[id].linkViewable, content.params);
                 }
                 break;
 
@@ -9662,7 +9929,7 @@ function insertItemSummaryContents(id, details, fields, tabs) {
 }
 function insertItemSummaryContentTab(id, contentId, label, params, isFirst) {
 
-    if(settings[id].layout !== 'tabs') return;
+    if(settings[id].summaryLayout !== 'tabs') return;
 
     let elemTabs = $('#' + id + '-tabs');
     let tabLabel = params.headerLabel || label;

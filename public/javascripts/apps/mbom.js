@@ -1,54 +1,4 @@
-let maxRequests = 5;
-
-let paramsSummary = {
-    id       : 'details',
-    contents : [ { 
-        type   : 'details', 
-        params : {
-            id               : 'details-details', 
-            collapseContents : true, 
-            hideHeader       : true,
-            layout           : 'narrow'
-        }
-    },{
-        type   : 'attachments',
-        params : { 
-            id               : 'details-attachments', 
-            contentSize      : 's',
-            editable         : true, 
-            reload           : true, 
-            uploadScreenshot : true, 
-            singleToolbar    : 'controls'
-        }
-    }],
-    layout           : 'tabs',
-    hideSubtitle     : true,
-    hideCloseButton  : true,
-    openInPLM        : true,
-    bookmark         : true,
-    saveTabSelection : true
-}
-let paramsoperationsSourcing = {
-    id               : 'operations-sourcing',
-    headerLabel      : 'Suppliers',
-    reload           : true,
-    openInPLM        : true,
-    layout           : 'table',
-    contentSize      : 'm',
-    fieldsEx         : ['Manufacturer Part Number']
-}
-let paramsoperationsGrid = {
-    id               : 'operations-grid',
-    headerLabel      : 'List of Operations',
-    editable         : true,
-    hideButtonLabels : true,
-    reload           : true,
-    multiSelect      : true,
-    openInPLM        : true,
-    useCache         : true,
-    singleToolbar    : 'controls'
-}
-
+let maxRequests        = 5;
 let ebomPartsList      = [];
 let mbomPartsList      = [];
 let templatePartsList  = [];
@@ -61,29 +11,19 @@ let links              = {};
 let basePartNumber     = '';
 let viewerStatusColors = false;
 let disassembleMode    = false;
-let disassembleShowAdded = false;   // disassemble : keep the components already in the MBOM visible, tinted
-let disassembleTinted  = false;
-let disassembleReverse = false;     // disassemble : hide the selected section and show the rest, instead of the opposite
 let elemBOMDropped     = null;
 let siteSuffix         = '';
 let siteLabel          = '';
 let effectiveDate      = '';
 let revisionBias       = '';
+let paramsSummary      = {}
+let paramsSourcing     = {}
+let paramsGrid         = {}
 
 let pendingActions, pendingRemovals;
 
 
 $(document).ready(function() {
-
-    /*  The editor works on the BOM of one item and is meant to be opened from that item
-        (/mbom?wsId=..&dmsId=..). Opened without one - from a bookmark, the address bar or
-        the Start Menu - every request below runs with an empty link, the first of them
-        asks the tenant for a page that does not exist, and the user is left with a bare
-        "Error at startup". Offer a way to pick the item instead.                         */
-    if(isBlank(urlParameters.link)) {
-        showItemChooser();
-        return;
-    }
 
     for(let option of options) {
         let param = option.split(':');
@@ -97,6 +37,14 @@ $(document).ready(function() {
     wsEBOM.wsId = config.workspaceEBOM.workspaceId || common.workspaceIds.items
     wsMBOM.wsId = config.workspaceMBOM.workspaceId || common.workspaceIds.items;
     links.start = urlParameters.link;
+
+    paramsSummary  = config.panels.itemDetailsPanel;
+    paramsSourcing = config.panels.listSuppliers;
+    paramsGrid     = config.panels.listOperations;
+
+    paramsSummary.id  = 'details';
+    paramsSourcing.id = 'operations-sourcing';
+    paramsGrid.id     = 'operations-grid';
 
     appendProcessing('ebom', false);
     appendProcessing('mbom', false);
@@ -190,7 +138,6 @@ function setUIEvents() {
     })
     $('#reset').click(function() { reloadPage(); });  
     $('#save').click(function() {
-        if(typeof mbomHistoryPause === 'function') mbomHistoryPause();
         setSaveActions();
         showSaveProcessingDialog();
         createNewItems();
@@ -209,10 +156,8 @@ function setUIEvents() {
         $('body').addClass('mode-disassemble').removeClass('mode-ebom').removeClass('mode-add').removeClass('mode-operations');
         viewerResize();
         viewerSetFeature({ id : 'viewer' }, 'ghosting', false);
-        // the mode is set first : restoreAssembly does nothing outside disassemble mode, so in the
-        // reverse order the components already in the MBOM were never taken out of the model
-        disassembleMode = true;
         restoreAssembly();
+        disassembleMode = true;
         $(this).addClass('selected');
         $(this).siblings().removeClass('selected');
     });
@@ -221,20 +166,20 @@ function setUIEvents() {
         viewerResize();
         viewerSetFeature({ id : 'viewer' }, 'ghosting', true);
         viewerResetSelection(false);
-        leaveDisassembleMode();
+        disassembleMode = false;
         $(this).addClass('selected');
         $(this).siblings().removeClass('selected');
     });
     $('#mode-add').click(function() { 
         $('body').removeClass('mode-disassemble').removeClass('mode-ebom').addClass('mode-add').removeClass('mode-operations');
-        leaveDisassembleMode();
+        disassembleMode = false;
         $(this).addClass('selected');
         $(this).siblings().removeClass('selected');
         viewerResize();
     });
     $('#mode-operations').click(function() { 
         $('body').removeClass('mode-disassemble').removeClass('mode-ebom').removeClass('mode-add').addClass('mode-operations');
-        leaveDisassembleMode();
+        disassembleMode = false;
         $(this).addClass('selected');
         $(this).siblings().removeClass('selected');
         viewerResize();
@@ -250,16 +195,6 @@ function setUIEvents() {
         $('.item.selected').removeClass('selected');
         $('.item').show();
         viewerResetSelection(true);
-    });
-    $('#toggle-section-reverse').click(function() {
-        disassembleReverse = !isDisassembleSectionReversed();
-        $('.section-adding').removeClass('section-adding');
-        restoreAssembly();
-    });
-    $('#toggle-show-added').click(function() {
-        $(this).toggleClass('toggle-on').toggleClass('toggle-off');
-        disassembleShowAdded = $(this).hasClass('toggle-on');
-        restoreAssembly();
     });
     $('#toggle-viewer').click(function() {
         $(this).toggleClass('toggle-on').toggleClass('toggle-off');
@@ -462,16 +397,16 @@ function getInitialData() {
         
         } else {
 
-            $('#nav-workspace-views-mbom').html(responses[9].data.name);
+            $('#nav-workspace-views-mbom').html(responses[10].data.name);
 
-            for(let view of responses[8].data) {
+            for(let view of responses[9].data) {
                 if(view.name === config.workspaceMBOM.bomView) {
                     wsMBOM.viewId       = view.id;
                     wsMBOM.viewFields  = view.fields;
                 }
             }
 
-            wsMBOM.tableaus = responses[10].data;
+            wsMBOM.tableaus = responses[11].data;
 
             insertWorkspaceViewsOptions('mbom', wsMBOM.tableaus);
 
@@ -692,9 +627,9 @@ function processItemData(itemDetails) {
 function createMBOMRoot(ebomItemDetails, callback) {
 
     if(links.mbom !== '') {
-
+        
         callback();
-
+        
     } else {
 
         createMBOMForEBOM(ebomItemDetails, basePartNumber, function(linkMBOM) {
@@ -827,9 +762,7 @@ function getMatchingEBOMPartProperties(mBOMPart) {
             return;
         }
         if(!isBlank(mBOMPart.ebomRoot)) {
-            // A process keeps its own title even when it records the EBOM root item it belongs to -
-            // otherwise every process of the MBOM is displayed with the very same name, the EBOM's.
-            if((mBOMPart.ebomRoot === eBOMPart.root) && !isMBOMProcessRecord(mBOMPart)) {
+            if(mBOMPart.ebomRoot === eBOMPart.root) {
                 mBOMPart.title = eBOMPart.title;
             }
         }
@@ -841,13 +774,6 @@ function getMatchingEBOMPartProperties(mBOMPart) {
     mBOMPart.category     = '';
 
 }
-function isMBOMProcessRecord(mBOMPart) {
-
-    let fieldId = config.workspaceMBOM.fieldIDs.isProcess || 'IS_PROCESS';
-
-    return (isBlank(mBOMPart.details) ? false : (mBOMPart.details[fieldId] === 'true'));
-
-}
 function initEditor() {
     
     $('#ebom').find('.processing').hide();
@@ -857,8 +783,8 @@ function initEditor() {
     insertMBOMNode($('#mbom-tree'), 0, false);
 
     if(config.displayOptions.tabOperations) {
-        insertSourcing(links.mbom, paramsoperationsSourcing);
-        insertGrid(links.mbom, paramsoperationsGrid );
+        insertSourcing(links.mbom, paramsSourcing);
+        insertGrid(links.mbom, paramsGrid );
     }
 
     $('#mbom-tree').find('.item-head').first().attr('id', 'mbom-root-head');
@@ -871,99 +797,34 @@ function initEditor() {
 
     let elemMBOMRootBOM = $('#mbom-tree').find('.item-bom').first();
         elemMBOMRootBOM.attr('id', 'mbom-root-bom');
+        elemMBOMRootBOM.sortable({
 
-    initMBOMSortable(elemMBOMRootBOM);
+            delay       : 250,
+            opacity     : 0.4,
+            cursor      : 'move',
+            cursorAt    : { left : 50, top : 15 },
+            items       : '.item',
+            placeholder : "sortable-placeholder",
+            stop        : function(event, ui) {
+
+                if(elemBOMDropped !== null) {
+                    $(this).sortable('cancel');
+                    ui.item.appendTo(elemBOMDropped);
+                    elemBOMDropped = null;
+                } else {
+                    updateViewer();
+                    moveItemInBOM(ui.item);
+                }
+
+                updateMBOMNumbers();
+                selectAdjacentMBOMModels();
+
+            }
+
+        });
 
     $('.bar').show();
-
-    if(typeof mbomHistoryStart === 'function') mbomHistoryStart();
-
-    updateSaveButtonLabel();
     
-}
-// Drop target on the head of a process node. Kept in one place so that the undo history in
-// mbom-history.js can re-create it identically on nodes it restores (see mbomHistoryRestore).
-function initMBOMDroppable(elemNodeHead) {
-
-    elemNodeHead.droppable({
-
-        classes: {
-            'ui-droppable-hover': 'drop-hover'
-        },
-        drop : function(event, ui) {
-
-            let itemDragged      = ui.draggable;
-            let isAdditionalItem = itemDragged.hasClass('additional-item');
-            let link             = itemDragged.attr('data-link');
-            let isNew            = true;
-
-            elemBOMDropped = $(this).next();
-
-            elemBOMDropped.children('.item').each(function() {
-
-                if($(this).attr('data-link') === link) {
-
-                    isNew = false;
-                    let elemInput = $(this).find('input.item-qty-input');
-                    let qty = elemInput.val();
-
-                    if(isAdditionalItem)  {
-                        qty++;
-                    } else  {
-                        let elemQtyAdd = itemDragged.find('input.item-qty-input');
-                        qty += elemQtyAdd.val();
-                        itemDragged.remove();
-                    }
-
-                    elemInput.val(qty);
-
-                }
-            });
-
-            if(isAdditionalItem) {
-
-                if(isNew) insertAdditionalItem($(this), itemDragged.attr('data-link'));
-
-            }
-
-            updateMBOMNumbers();
-            selectAdjacentMBOMModels();
-
-        }
-    });
-
-}
-
-// Reordering by drag & drop within the MBOM. Kept in one place for the same reason as
-// initMBOMDroppable : the undo history has to re-create it on a restored tree.
-function initMBOMSortable(elemMBOMRootBOM) {
-
-    elemMBOMRootBOM.sortable({
-
-        delay       : 250,
-        opacity     : 0.4,
-        cursor      : 'move',
-        cursorAt    : { left : 50, top : 15 },
-        items       : '.item',
-        placeholder : "sortable-placeholder",
-        stop        : function(event, ui) {
-
-            if(elemBOMDropped !== null) {
-                $(this).sortable('cancel');
-                ui.item.appendTo(elemBOMDropped);
-                elemBOMDropped = null;
-            } else {
-                updateViewer();
-                moveItemInBOM(ui.item);
-            }
-
-            updateMBOMNumbers();
-            selectAdjacentMBOMModels();
-
-        }
-
-    });
-
 }
 function moveItemInBOM(elemItem) {
 
@@ -990,8 +851,8 @@ function editorResetSelection() {
     insertItemSummary(links.mbom, paramsSummary);
 
     if(config.displayOptions.tabOperations) {
-        insertSourcing(links.mbom, paramsoperationsSourcing);
-        insertGrid(links.mbom, paramsoperationsGrid );
+        insertSourcing(links.mbom, paramsSourcing);
+        insertGrid(links.mbom, paramsGrid );
     } 
 
 }
@@ -1185,7 +1046,53 @@ function insertBOMPartListNode(bomType, index, node) {
 
             // if(level === 2)  {
 
-                initMBOMDroppable(elemNodeHead);
+                // elemNodeBOM.droppable({
+                elemNodeHead.droppable({
+                    
+                    classes: {
+                        'ui-droppable-hover': 'drop-hover'
+                    },
+                    drop : function(event, ui) {
+
+                        let itemDragged      = ui.draggable;
+                        let isAdditionalItem = itemDragged.hasClass('additional-item');
+                        let link             = itemDragged.attr('data-link');
+                        let isNew            = true;
+
+                        elemBOMDropped = $(this).next();
+
+                        elemBOMDropped.children('.item').each(function() {
+
+                            if($(this).attr('data-link') === link) {
+                                
+                                isNew = false;
+                                let elemInput = $(this).find('input.item-qty-input');
+                                let qty = elemInput.val();
+                                
+                                if(isAdditionalItem)  {
+                                    qty++;
+                                } else  {
+                                    let elemQtyAdd = itemDragged.find('input.item-qty-input');
+                                    qty += elemQtyAdd.val();
+                                    itemDragged.remove();
+                                }
+
+                                elemInput.val(qty);
+
+                            }
+                        });
+
+                        if(isAdditionalItem) {
+
+                            if(isNew) insertAdditionalItem($(this), itemDragged.attr('data-link'));
+                    
+                        }
+
+                        updateMBOMNumbers();
+                        selectAdjacentMBOMModels();
+
+                    }
+                });
 
         // }
             
@@ -1372,11 +1279,6 @@ function insertTileActions(elemActions, bomType) {
             e.stopPropagation();
             e.preventDefault();
 
-            if($('#mbom').find('.selected-target').length === 0) {
-                showErrorMessage('No target selected', 'Select the process the component should go to first, then copy it again.');
-                return;
-            }
-
             let item        = $(this).closest('.item');
             let itemName    = item.find('.item-head-descriptor').first().html();
             let itemQty     = item.find('.item-qty-input').val();
@@ -1451,28 +1353,18 @@ function insertEBOMActions(elemNodeHead, isLeaf) {
 
         addActionIcon('playlist_add', elemNodeActions)
             .addClass('item-action-add-all')
-            .attr('title', 'Add this assembly with all its subcomponents to the MBOM, keeping its levels (Shift+click : add the subcomponents only, without the assembly level)')
+            .attr('title', 'Add all subcomponents to MBOM')
             .click(function(e) {
 
                 e.stopPropagation();
                 e.preventDefault();
 
-                // Shift+click : the original behaviour - every missing component of this assembly goes
-                // flat into the selected process (or the process with the matching code)
-                if(e.shiftKey) {
-                    let elemBOM = $(this).closest('.item-head').next();
-                    elemBOM.children().each(function() {
-                        if(!$(this).hasClass('match')) {
-                            $(this).find('.item-action-add:visible').click();
-                        }
-                    });
-                    return;
-                }
-
-                insertEBOMAssemblyAsProcess($(this).closest('.item'));
-                setStatusBar();
-                setStatusBarFilter();
-
+                let elemBOM = $(this).closest('.item-head').next();
+                elemBOM.children().each(function() {
+                    if(!$(this).hasClass('match')) {
+                        $(this).find('.item-action-add:visible').click();
+                    }
+                }); 
             });
 
         addActionIcon('variable_add', elemNodeActions)
@@ -1956,31 +1848,15 @@ function getBOMNode(node, edge, level, linkEBOMRoot, icon, qty, bomType, isLeaf)
 //     return '';
     
 // }
-// elemTargetForced / quantity are given by insertEBOMAssemblyAsProcess only : the component then goes
-// into exactly that process, with its quantity per assembly, instead of being routed by process code or
-// the selection with its total quantity.
-function insertFromEBOMToMBOM(elemAction, elemTargetForced, quantity) {
-
+function insertFromEBOMToMBOM(elemAction) {
+    
     let elemItem     = elemAction.closest('.item');
     let code         = elemItem.attr('data-code');
     let elemTarget   = $('#mbom').find('.root');
     let processMatch = false;
-    let forced       = (typeof elemTargetForced !== 'undefined') && (elemTargetForced !== null) && (elemTargetForced.length > 0);
     // let category    = elemItem.attr('category');
-
-    if(forced) {
-        elemTarget   = elemTargetForced;
-        processMatch = true;
-    } else if(disassembleMode) {
-        // working top down : the section picked on the right wins over a matching process code
-        let elemSection = $('#mbom').find('.selected-target').not('.root').first();
-        if(elemSection.length > 0) {
-            elemTarget   = elemSection;
-            processMatch = true;
-        }
-    }
-
-    if(!processMatch && (code !== '')) {
+    
+    if(code !== '') {
         if($('.process').length > 0) {
             
             $('.process').each(function() {
@@ -1996,12 +1872,8 @@ function insertFromEBOMToMBOM(elemAction, elemTargetForced, quantity) {
         }
     }
 
-    // Clicking the selected process a second time deselects it, after which no node carries
-    // .selected-target. Assigning the empty selection unconditionally replaced the root fallback
-    // above, and the component was then appended to nothing - the click silently did nothing.
     if(!processMatch) {
-        let elemSelected = $('#mbom').find('.selected-target');
-        if(elemSelected.length > 0) elemTarget = elemSelected.first();
+        elemTarget = $('.selected-target');
     }
     
     if(elemTarget !== null) {   
@@ -2015,9 +1887,9 @@ function insertFromEBOMToMBOM(elemAction, elemTargetForced, quantity) {
             let tgtPartNumber = $(this).attr('data-part-number');
             
             if(srcPartNumber === tgtPartNumber) {
-
+                
                 existsInBOM = true;
-                let srcQty  = forced ? Number(quantity) : Number(elemItem.attr('data-instance-qty'));
+                let srcQty  = Number(elemItem.attr('data-instance-qty'));
                 let elemQty = $(this).find('.item-qty-input').first();
                 let tgtQty  = Number(elemQty.val()) + srcQty;
                 
@@ -2045,12 +1917,6 @@ function insertFromEBOMToMBOM(elemAction, elemTargetForced, quantity) {
             } 
             
             let elemQtyInput = clone.find('.item-qty-input');
-
-            if(forced) {
-                elemQtyInput.val(Number(quantity));
-                clone.attr('data-instance-qty', Number(quantity));
-            }
-
                 elemQtyInput.removeAttr('disabled');
                 elemQtyInput.keyup(function (e) {
                     $(this).closest('.item').attr('data-instance-qty', $(this).val());
@@ -2087,107 +1953,6 @@ function insertFromEBOMToMBOM(elemAction, elemTargetForced, quantity) {
 
     }
     
-}
-// Adds an EBOM assembly to the MBOM as a process of the same name containing its components, so the
-// EBOM levels are kept : a sub-assembly becomes a process within that process, and so on. The top
-// process goes into the selected target (or the root) with the assembly's total quantity; everything
-// inside it carries its quantity per parent, so the totals still match the EBOM.
-// As with the flat Add All, components already fully contained in the MBOM ('match') are skipped, and
-// a process is only created when at least one component goes into it.
-// The processes are new MBOM nodes, created as items at Save like the ones of Add Process. The EBOM
-// assembly itself is never inserted with children : its BOM is the EBOM, which must not be changed here.
-function insertEBOMAssemblyAsProcess(elemAssembly, elemParent, quantity) {
-
-    let isTop = (typeof elemParent === 'undefined') || (elemParent === null);
-
-    if(isTop) {
-
-        elemParent = getNewProcessParent();
-        quantity   = getEBOMInstanceQuantity(elemAssembly);
-
-        // Disassemble mode puts each new entry first, so the MBOM reads in disassembly order. Within the
-        // assembly the EBOM order is kept though : the whole structure is built in normal order, and only
-        // the finished process is moved to the front afterwards.
-        if(disassembleMode) {
-            disassembleMode = false;
-            let elemProcess;
-            try { elemProcess = insertEBOMAssemblyAsProcess(elemAssembly, elemParent, quantity); }
-            finally { disassembleMode = true; }
-            if(elemProcess) elemProcess.parent().prepend(elemProcess);
-            updateMBOMNumbers();
-            return elemProcess;
-        }
-
-    }
-
-    let title   = elemAssembly.children('.item-head').find('.item-head-descriptor').first().text().trim();
-    let elemNew = null;
-
-    let getProcess = function() {
-        // no process code : a code would make later EBOM additions with that code land in this
-        // process, and would number the new item <MBOM number>-<code>, which has to be unique
-        if(elemNew === null) elemNew = insertNewProcessNode(title, '', quantity, null, elemParent);
-        return elemNew;
-    };
-
-    elemAssembly.children('.item-bom').children('.item').each(function() {
-
-        let elemChild = $(this);
-        let qtyChild  = parseFloat(elemChild.attr('data-qty'));
-
-        if(isNaN(qtyChild)) qtyChild = 1;
-        if(elemChild.hasClass('match')) return;
-
-        if(elemChild.hasClass('item-has-bom')) {
-
-            // a sub-assembly : its own process, but only if it actually receives something
-            if(hasEBOMComponentsToAdd(elemChild)) insertEBOMAssemblyAsProcess(elemChild, getProcess(), qtyChild);
-
-        } else {
-
-            let elemAdd = elemChild.children('.item-head').find('.item-action-add').first();
-
-            if(elemAdd.length > 0) insertFromEBOMToMBOM(elemAdd, getProcess(), qtyChild);
-
-        }
-
-    });
-
-    if(isTop) updateMBOMNumbers();
-
-    return elemNew;
-
-}
-function hasEBOMComponentsToAdd(elemAssembly) {
-
-    let result = false;
-
-    elemAssembly.children('.item-bom').children('.item').each(function() {
-        let elemChild = $(this);
-        if(result || elemChild.hasClass('match')) return;
-        if(elemChild.hasClass('item-has-bom')) result = hasEBOMComponentsToAdd(elemChild);
-        else result = (elemChild.children('.item-head').find('.item-action-add').length > 0);
-    });
-
-    return result;
-
-}
-// Quantity of one EBOM row relative to the EBOM root : its own quantity times that of every assembly above
-function getEBOMInstanceQuantity(elemItem) {
-
-    let quantity = parseFloat(elemItem.attr('data-qty'));
-
-    if(isNaN(quantity)) quantity = 1;
-
-    elemItem.parents('.item-has-bom').each(function() {
-        if(this.hasAttribute('data-qty')) {
-            let factor = parseFloat($(this).attr('data-qty'));
-            if(!isNaN(factor)) quantity = quantity * factor;
-        }
-    });
-
-    return quantity;
-
 }
 function updateQuantityFromEBOMToMBOM(elemAction) {
     
@@ -2242,9 +2007,6 @@ function setEBOMEndItem() {
                 showErrorMessage('Error', 'Error while updating End Item flag of item ' + params.link);
 
             } else {
-
-                // Already written to Fusion Manage - the undo history cannot step back past this.
-                if(typeof mbomHistoryCheckpoint === 'function') mbomHistoryCheckpoint();
 
                 let elemItem        = $('.item.to-end');
                 let elemItemHead    = elemItem.children('.item-head');
@@ -2304,9 +2066,6 @@ function insertEBOMtoMBOM() {
                 showErrorMessage('Error', 'Error while updating item with Matches MBOM flag');
 
             } else {
-
-                // Already written to Fusion Manage - the undo history cannot step back past this.
-                if(typeof mbomHistoryCheckpoint === 'function') mbomHistoryCheckpoint();
 
                 let elemItem        = $('.item.to-insert');
                 let elemItemHead    = elemItem.children('.item-head');
@@ -2669,22 +2428,16 @@ function isMBOMProcess(node) {
 
 }
 function isMBOMLeaf(node) {
-
-    if( node.level  === 0 ) return false;
-
-    // A process stays a process at any depth, so processes can contain processes (an MBOM with more
-    // than one level of operations / sub-assemblies). Originally every node at level 2 was a leaf, so
-    // a process saved below another one came back as a leaf with its contents hidden. Everything else
-    // below the first level is still a leaf : the EBOM structure of a part is not expanded in the MBOM.
-    if( node.isProcess    ) return false;
-    if( node.level  >=  2 ) return true;
-
+    
+    if( node.level  === 0 ) return false;    
+    if( node.level  === 2 ) return true;
     if( node.endItem      ) return true;
     if( node.matchesMBOM  ) return true;
     if( !(isBlank(node.ebom)) ) return true;
-
+    if( node.isProcess    ) return false;
+    
     return !node.hasChildren;
-
+    
 }
 function addAction(label, elemParent) {
     
@@ -2714,8 +2467,8 @@ function insertMBOMSelectEvent(elemItem) {
         e.preventDefault();
         selectBOMItem($(this), false);
         if(config.displayOptions.tabOperations) {
-            insertSourcing($(this).attr('data-link'), paramsoperationsSourcing);
-            insertGrid($(this).attr('data-link') , paramsoperationsGrid );
+            insertSourcing(elemItem.attr('data-link'), paramsSourcing);
+            insertGrid(elemItem.attr('data-link') , paramsGrid );
         }
     });
 
@@ -2818,14 +2571,10 @@ function setTotalQuantities() {
         let elemQtyInput = $(this);
 
         if(elemQtyInput.parent().parent().siblings().length === 0) {
-
+            
+            let totalQuantity   = Number(elemQtyInput.val());
             let elemItem        = elemQtyInput.closest('.item');
             let root            = elemItem.attr('data-root');
-
-            // Starts from the quantity per parent stored on the row, NOT from the input : the input is
-            // overwritten with the total below, so a second run (after converting an EBOM, or the undo
-            // history refreshing the view) multiplied the total by the parent quantities once more.
-            let totalQuantity   = elemItem[0].hasAttribute('data-qty') ? Number(elemItem.attr('data-qty')) : Number(elemQtyInput.val());
 
             elemQtyInput.parents('.item-has-bom').each(function() {
                 if(this.hasAttribute('data-qty')) {
@@ -2872,9 +2621,7 @@ function selectProcess(elemClicked) {
     if(!isSelected) {
 
         editorResetSelection()
-
-        // in disassemble mode the reset would bring back every component already taken out of the model
-        if(disassembleMode) restoreAssembly(); else viewerResetSelection();
+        viewerResetSelection();
 
     } else {
 
@@ -2885,8 +2632,8 @@ function selectProcess(elemClicked) {
             insertItemSummary(itemLink, paramsSummary);
 
             if(config.displayOptions.tabOperations) {
-                insertSourcing(itemLink, paramsoperationsSourcing);
-                insertGrid(itemLink, paramsoperationsGrid );
+                insertSourcing(itemLink, paramsSourcing);
+                insertGrid(itemLink, paramsGrid );
             }    
 
         }        
@@ -2894,20 +2641,8 @@ function selectProcess(elemClicked) {
         elemClicked.addClass('selected-target');
         elemClicked.addClass('selected');
 
-        // In disassemble mode restoreAssembly decides what the model shows for the selected process :
-        // only its components, or - reversed - everything but them, so that more can be clicked into it.
         let elemBOM = elemClicked.children('.item-bom');
-
-        if(disassembleMode) {
-
-            // A section picked while empty is being filled : it stays reversed, so that the first
-            // component clicked into it does not switch the model over to showing only that component.
-            $('.section-adding').removeClass('section-adding');
-            if(getSelectedSectionPartNumbers().length === 0) getSelectedSection().addClass('section-adding');
-
-            restoreAssembly();
-
-        } else selectProcessPartsInViewer(elemBOM);
+        selectProcessPartsInViewer(elemBOM);
 
     }
 
@@ -2945,10 +2680,6 @@ function selectBOMItem(elemClicked, filter) {
         if(elemItem.hasClass('selected')) deselectItem(elemClicked);
         else selectItem(elemItem, filter);
     }
-
-    // selecting a part row isolates it in the viewer, which in disassemble mode would ghost - and so make
-    // unclickable - everything that is still to be taken apart. Process rows continue in selectProcess.
-    if(disassembleMode && !elemItem.hasClass('process')) restoreAssembly();
 
 }
 function selectItem(elemItem, filter) {   
@@ -3005,8 +2736,8 @@ function selectItem(elemItem, filter) {
                     if(!filter) {
                         selectAdjacentMBOMModels();
                         if(config.displayOptions.tabOperations) {
-                            insertSourcing(elemItem.attr('data-link'), paramsoperationsSourcing);
-                            insertGrid(elemItem.attr('data-link') , paramsoperationsGrid );
+                            insertSourcing(elemItem.attr('data-link'), paramsSourcing);
+                            insertGrid(elemItem.attr('data-link') , paramsGrid );
                         }
                     }
                 } else {
@@ -3121,14 +2852,10 @@ function deselectItem(elemClicked) {
 
     let elemMBOM = elemClicked.closest('#mbom');
 
-    // in disassemble mode the model is put right by restoreAssembly (selectBOMItem), and a reset here
-    // would make the camera jump back to the whole product every time a selection is cleared
-    if(!disassembleMode) {
-        if(elemMBOM.length === 1) {
-            viewerResetSelection(false);
-        } else {
-            viewerResetSelection({ 'fitToView' : true });
-        }
+    if(elemMBOM.length === 1) {
+        viewerResetSelection(false);
+    } else {
+        viewerResetSelection({ 'fitToView' : true });
     }
 
     setStatusBar();
@@ -3394,41 +3121,23 @@ function updateMBOMNumbers() {
 
 // Input controls to add new items to MBOM
 function insertNewProcess() {
-
+    
     if($('#mbom-add-name').val() === '') return;
 
-    // The new process goes INTO the process selected as target, which gives the MBOM one more level.
-    // With the root or nothing selected it becomes a process directly below the root, as before.
-    // The target stays selected afterwards, so several processes can be added to it in a row - to go
-    // one level deeper, click the new process and insert again.
-    // (Previously the new node was passed to selectProcess, which - as the node was not marked
-    // 'selected' yet - cleared the selection instead of selecting anything.)
-    insertNewProcessNode($('#mbom-add-name').val(), $('#mbom-add-code').val(), $('#mbom-add-qty').val(), null, getNewProcessParent());
-
+    let elemNew = insertNewProcessNode($('#mbom-add-name').val(), $('#mbom-add-code').val(), $('#mbom-add-qty').val());
+    
+    selectProcess(elemNew);
+    
     $('#mbom-add-name').val('');
     $('#mbom-add-code').val('');
     $('#mbom-add-qty' ).val('');
-    $('#mbom-add-name').focus();
-
+    $('#mbom-add-name').focus();    
+    
 }
-function getNewProcessParent() {
-
-    let elemRoot   = $('#mbom-tree').children('.item').first();
-    let elemTarget = $('#mbom').find('.selected-target').first();
-
-    if(elemTarget.length === 0)                         return elemRoot;
-    if(!elemTarget.hasClass('process'))                 return elemRoot;
-    if(elemTarget.children('.item-bom').length === 0)   return elemRoot;
-
-    return elemTarget;
-
-}
-function insertNewProcessNode(title, code, quantity, revision, elemParent) {
-
-    if(isBlank(elemParent) || (elemParent.length === 0)) elemParent = $('#mbom-tree').children('.item').first();
+function insertNewProcessNode(title, code, quantity, revision) {
 
     let node = {
-        level       : elemParent.parentsUntil('#mbom-tree', '.item').length + 1,
+        level       : 1,
         bomType     : 'mbom',
         title       : title,
         hasChildren : true,
@@ -3441,15 +3150,14 @@ function insertNewProcessNode(title, code, quantity, revision, elemParent) {
         quantity    : quantity || 1
     }
 
-    let elemNew = insertBOMPartListNode('mbom', null, node);
+    console.log(node);
 
-    let elemBOM = elemParent.children('.item-bom').first();
+    let elemNew = insertBOMPartListNode('mbom', null, node);
+    
+    let elemBOM = $('#mbom-tree').children().first().children('.item-bom').first();
 
     if(disassembleMode) elemBOM.prepend(elemNew);
     else elemBOM.append(elemNew);
-
-    // a collapsed parent is opened, so the new process is visible where it went
-    if(elemBOM.hasClass('hidden')) elemParent.children('.item-head').find('.item-toggle.icon-expand').first().click();
 
     updateMBOMNumbers();
 
@@ -3577,19 +3285,9 @@ function confirmTemplate() {
 
 // Drag & Drop functions
 function moveItemQuantity() {
-
-    // Without a selected target the copy would be appended to nothing - and Move would then still
-    // reduce or remove the original, so the component silently disappeared from the MBOM.
-    let elemTarget  = $('#mbom').find('.selected-target').first();
-
-    if(elemTarget.length === 0) {
-        $('#copy-cancel').click();
-        showErrorMessage('No target selected', 'Select the process the component should go to first, then copy it again.');
-        return;
-    }
-
+    
     let elemItem    = $('.to-move');
-    let elemBOM     = elemTarget.children('.item-bom');
+    let elemBOM     = $('.selected-target').children('.item-bom');
     let exists      = itemExistsInBOM(elemItem, elemBOM);
     let qtyMove     = $('#copy-qty').val();
     let qtyNew      = elemItem.find('.item-qty-input').val() - $('#copy-qty').val();
@@ -3618,19 +3316,9 @@ function moveItemQuantity() {
 
 }
 function addItemQuantity() {
-
-    // Without a selected target the copy would be appended to nothing - and Move would then still
-    // reduce or remove the original, so the component silently disappeared from the MBOM.
-    let elemTarget  = $('#mbom').find('.selected-target').first();
-
-    if(elemTarget.length === 0) {
-        $('#copy-cancel').click();
-        showErrorMessage('No target selected', 'Select the process the component should go to first, then copy it again.');
-        return;
-    }
-
+    
     let elemItem    = $('.to-move');
-    let elemBOM     = elemTarget.children('.item-bom');
+    let elemBOM     = $('.selected-target').children('.item-bom');
     let exists      = itemExistsInBOM(elemItem, elemBOM);
     let qtyAdd      = $('#copy-qty').val();
     let makeBuy     = elemItem.find('.item-make-buy').val();
@@ -4100,18 +3788,10 @@ function onItemCreation(link) {
 // Viewer interaction
 function onViewerSelectionChanged(event) {
 
+    if(viewerHideSelected(event)) return;
+
     let panelId        = event.target.panelId;
     let viewerInstance = getViewerInstance(panelId);
-
-    // In disassemble mode a click always takes the component out of the model and into the MBOM. This is
-    // checked before the viewer's own "hide selected" toggle, which otherwise swallowed the click : the
-    // component was hidden, but never added.
-    if(disassembleMode && !viewerInstance.disableSelectEvent && (event.dbIdArray.length === 1)) {
-        if((event.mouseButton === 0) || isBlank(event.mouseButton)) disassembleViewerSelection(viewerInstance, event);
-        return;
-    }
-
-    if(viewerHideSelected(event)) return;
 
     if(viewerInstance.disableSelectEvent) return;
 
@@ -4123,7 +3803,21 @@ function onViewerSelectionChanged(event) {
 
             if(disassembleMode) {
 
-                // handled by disassembleViewerSelection above
+                if((event.mouseButton === 0) || isBlank(event.mouseButton)) {
+
+                    viewerInstance.disableSelectEvent = true;
+                    viewerHideModel(partNumber);
+                    viewerInstance.disableSelectEvent = false;
+                    $('#ebom').find('.item.leaf').each(function() {
+                        let elemEBOM = $(this);
+                        if(elemEBOM.attr('data-part-number') === partNumber) {
+                            let elemActionAdd = elemEBOM.find('.item-action-add').first();
+                            elemActionAdd.click();
+                            
+                        }
+                    });
+
+                }
 
             } else {
 
@@ -4154,96 +3848,6 @@ function onViewerSelectionChanged(event) {
         viewerResetColors({ id : 'viewer' });
 
     }
-
-}
-// Disassemble : the component clicked in the 3D model goes into the MBOM and disappears from the model.
-// The part number the model gives for the clicked object does not always name an EBOM row directly - a
-// body inside a part, or a part of a sub-assembly that is managed as one item, has none of its own. So the
-// clicked object and then its parents in the model tree are tried in turn, nearest first. A matching EBOM
-// part is added like its Add button does (every EBOM occurrence of it, as before); a matching EBOM
-// sub-assembly is added with its levels, like the Add All action. The component is hidden only when it
-// was found - previously it disappeared from the model even when nothing could be added.
-function disassembleViewerSelection(viewerInstance, event) {
-
-    // only the components of the selected section are on screen : they are in the MBOM already
-    if(isDisassembleSectionFocused()) return;
-
-    let dbId = event.dbIdArray[0];
-
-    viewerGetSelectedPartNumber(event, function(clickedNumber) {
-
-        for(let candidate of getDisassembleCandidates(viewerInstance, dbId, clickedNumber)) {
-
-            let rows = findEBOMRowsByPartNumber(candidate);
-
-            if(rows.length === 0) continue;
-
-            let open = rows.filter(function() { return !$(this).hasClass('match'); });
-
-            open.each(function() {
-                let elemRow = $(this);
-                if(elemRow.hasClass('item-has-bom')) insertEBOMAssemblyAsProcess(elemRow);
-                else elemRow.children('.item-head').find('.item-action-add').first().click();
-            });
-
-            viewerInstance.disableSelectEvent = true;
-            if(disassembleShowAdded) restoreAssembly(); else viewerHideModel(candidate, { ghosting : false });
-            viewerInstance.viewer.clearSelection();
-            viewerInstance.disableSelectEvent = false;
-
-            setStatusBar();
-            setStatusBarFilter();
-
-            return;
-
-        }
-
-        // the fixed sentences are separate text nodes and the part number is excluded from translation,
-        // so the interface translation can still match the sentences around the changing number
-        let number = $('<span></span>').text('"' + (clickedNumber || '?') + '"').attr('data-i18n-skip', '');
-
-        showErrorMessage('Component not found in the EBOM',
-            '<span>The 3D model calls the selected component</span> ' + number.prop('outerHTML') +
-            '<span>. Neither it nor any assembly above it matches the part number of an EBOM row, so it was not added to the MBOM and stays visible.</span>');
-
-    });
-
-}
-function getDisassembleCandidates(viewerInstance, dbId, clickedNumber) {
-
-    let result    = [];
-    let instances = viewerInstance.dataInstances || [];
-    let tree      = (viewerInstance.viewer && viewerInstance.viewer.model) ? viewerInstance.viewer.model.getInstanceTree() : null;
-    let rootId    = (tree !== null) ? tree.getRootId() : null;
-
-    let add = function(value) {
-        if(isBlank(value)) return;
-        value = String(value).trim();
-        if((value !== '') && !result.includes(value)) result.push(value);
-    };
-
-    add(clickedNumber);
-
-    let id = dbId;
-
-    while((tree !== null) && !isBlank(id) && (id !== rootId)) {
-        for(let instance of instances) {
-            if(instance.dbId === id) { add(instance.partNumber); break; }
-        }
-        id = tree.getNodeParentId(id);
-    }
-
-    return result;
-
-}
-function findEBOMRowsByPartNumber(partNumber) {
-
-    let key = String(partNumber).trim().toLowerCase();
-
-    // never the EBOM root : clicking the model must not add the whole product
-    return $('#ebom').find('.item').not('.root').filter(function() {
-        return (String($(this).attr('data-part-number') || '').trim().toLowerCase() === key);
-    });
 
 }
 function updateViewer() {
@@ -4306,98 +3910,19 @@ function addPartNumber(partNumbers, partsColored, elemItem, expand) {
     return result;
 
 }
-// Disassemble : what the model shows.
-//   A section is selected on the right :
-//     normal   - only the components of that section, highlighted, the rest hidden
-//     reversed - that section hidden and the rest shown, so that more can be clicked into it
-//     (a section without components has nothing to show, so it behaves as reversed)
-//   No section selected : what is still to be taken apart.
-//   The components in the MBOM outside the selected section are hidden, or with "Show parts already in
-//   MBOM" switched on stay visible and are tinted green.
 function restoreAssembly() {
 
     if(!disassembleMode) return;
 
-    let sectionParts = getSelectedSectionPartNumbers();
-
-    $('#toggle-section-reverse')
-        .toggleClass('hidden', getSelectedSection().length === 0)
-        .toggleClass('toggle-on' ,  isDisassembleSectionReversed())
-        .toggleClass('toggle-off', !isDisassembleSectionReversed());
-
-    if(isDisassembleSectionFocused()) {
-        viewerSelectModels(sectionParts);
-        disassembleTinted = true;
-        return;
-    }
-
-    // the tint of a previous state is cleared, any other coloring is left alone as before
-    viewerUnhideAll({ id : 'viewer', fitToView : false, resetColors : disassembleTinted, keepHidden : false });
-    disassembleTinted = false;
-
+    viewerUnhideAll({ id : 'viewer', fitToView : false, resetColors : false, keepHidden : false });
     let partNumbers = [];
 
     $('#mbom').find('.item').each(function() {
         let partNumber = $(this).attr('data-part-number');
-        // new processes carry no part number at all
-        if(!isBlank(partNumber)) partNumbers.push(partNumber);
+        if(partNumber !== '') partNumbers.push(partNumber);
     });
-
-    if(disassembleShowAdded) {
-        tintDisassembledModels(partNumbers.filter(function(partNumber) { return !sectionParts.includes(partNumber); }), colors.vectors.green);
-        if(sectionParts.length > 0) viewerHideModels(sectionParts, { id : 'viewer', ghosting : false });
-    } else {
-        viewerHideModels(partNumbers, { id : 'viewer', ghosting : false });
-    }
-
-}
-function isDisassembleSectionReversed() {
-
-    let elemSection = getSelectedSection();
-
-    if(elemSection.length === 0) return disassembleReverse;
-
-    return (disassembleReverse || elemSection.hasClass('section-adding') || (getSelectedSectionPartNumbers().length === 0));
-
-}
-function isDisassembleSectionFocused() {
-
-    return ((getSelectedSection().length > 0) && !isDisassembleSectionReversed());
-
-}
-// not the root : everything is inside it, so treating it as a section would say nothing
-function getSelectedSection() {
-
-    return $('#mbom').find('.selected-target').not('.root').first();
-
-}
-function getSelectedSectionPartNumbers() {
-
-    let result = [];
-
-    getSelectedSection().find('.item').each(function() {
-        let partNumber = $(this).attr('data-part-number');
-        if(!isBlank(partNumber) && !result.includes(partNumber)) result.push(partNumber);
-    });
-
-    return result;
-
-}
-function tintDisassembledModels(partNumbers, color) {
-
-    if(partNumbers.length > 0) viewerSetColors(partNumbers, { id : 'viewer', color : color, resetColors : false, unhide : false, keepHidden : true });
-
-    disassembleTinted = true;
-
-}
-function leaveDisassembleMode() {
-
-    disassembleMode = false;
-
-    if(disassembleTinted) {
-        viewerResetColors({ id : 'viewer' });
-        disassembleTinted = false;
-    }
+    
+    viewerHideModels(partNumbers);
 
 }
 
@@ -4752,10 +4277,11 @@ function addBOMItems() {
             for(let response of responses) {
                 if(response.error) {
                     showErrorMessage('Error while adding BOM items', response.message);
+                    printResponseErrorMessagesToConsole(response);
                     endProcessing();
                     return;
                 } else {
-                    requests.push($.get('/plm/bom-item', { 'link' : response.data }));
+                    requests.push($.get('/plm/bom-item', { link : response.data }));
                 }
             }
 
@@ -4892,27 +4418,7 @@ function updateBOMItems() {
     }
     
 }
-// The MBOM item itself is created as soon as the editor opens an EBOM that has none (createMBOMRoot).
-// What Save does is not always the same though : as long as that MBOM has no structure in Fusion Manage,
-// it writes the first one, afterwards it changes the existing one. The button says which, judged by the
-// BOM rows the MBOM root has in the database (data-edges, kept up to date by Save itself).
-function updateSaveButtonLabel() {
-
-    let elemRoot = $('#mbom-tree').children('.item').first();
-    let isNew    = isBlank(elemRoot.attr('data-edges'));
-
-    $('#save')
-        .text(isNew ? 'Create MBOM' : 'Update MBOM')
-        .attr('title', isNew
-            ? 'This MBOM has no structure in Fusion Manage yet. Writes the processes and components shown here as its first version.'
-            : 'Writes the changes made here to the existing MBOM in Fusion Manage.');
-
-}
 function endProcessing() {
-
-    if(typeof mbomHistoryCheckpoint === 'function') mbomHistoryCheckpoint();
-
-    updateSaveButtonLabel();
 
     $('#confirm-saving').removeClass('disabled').addClass('default');
     $('.in-work').removeClass('in-work');
@@ -4929,69 +4435,5 @@ function endProcessing() {
 
     $.post('/plm/edit', paramsEBOM, function(response) { printResponseErrorMessagesToConsole(response); });
     $.post('/plm/edit', paramsMBOM, function(response) { printResponseErrorMessagesToConsole(response); });
-
-}
-
-// Item selection when the editor has been opened without an item
-// ------------------------------------------------------------------------------------------
-// Same pattern as the landing screen of the Product Data Explorer : recently viewed items next
-// to a search, both restricted to the EBOM workspace. Choosing an item reopens this page with
-// wsId and dmsId set, every other parameter (theme, language, options such as site:A) is kept.
-function showItemChooser() {
-
-    let wsId = config.workspaceEBOM.workspaceId || common.workspaceIds.items;
-
-    getFeatureSettings('mbom', [], function() {
-
-        $('#main').hide();
-
-        // Kept visible but inert : without an item there is nothing to save or reset. They are
-        // disabled rather than hidden because the home and settings buttons of the header follow
-        // the visibility of these siblings and would otherwise disappear with them.
-        $('#header-toolbar').children('.button').addClass('disabled');
-
-        let elemScreen = $('<div></div>').attr('id', 'mbom-chooser').addClass('screen').appendTo($('body'));
-        let elemIntro  = $('<div></div>').attr('id', 'mbom-chooser-intro').appendTo(elemScreen);
-
-        $('<div></div>').appendTo(elemIntro).addClass('mbom-chooser-title').text('Choose the item to work on');
-        $('<div></div>').appendTo(elemIntro).addClass('mbom-chooser-text').text('The Manufacturing BOM Editor always works on the bill of materials of one engineering item. Pick it below - a recently viewed item, or find it by search - and the editor opens on it.');
-
-        $('<div></div>').appendTo(elemScreen).attr('id', 'recents').addClass('surface-level-2');
-        $('<div></div>').appendTo(elemScreen).attr('id', 'search' ).addClass('surface-level-2');
-
-        insertRecentItems({
-            headerLabel  : 'Recently Viewed',
-            reload       : true,
-            contentSize  : 'xs',
-            workspacesIn : [ wsId ],
-            onClickItem  : function(elemClicked) { openChosenItem(elemClicked); }
-        });
-
-        insertSearch({
-            autoClick    : false,
-            contentSize  : 'xs',
-            images       : true,
-            limit        : 50,
-            workspaceIds : [ wsId ],
-            onClickItem  : function(elemClicked) { openChosenItem(elemClicked); }
-        });
-
-    });
-
-}
-function openChosenItem(elemClicked) {
-
-    let link = String(elemClicked.attr('data-link') || '');
-    let path = link.split('/');
-
-    // /api/v3/workspaces/<wsId>/items/<dmsId>
-    if(path.length < 7) return;
-
-    let url = new URL(document.location.href);
-
-    url.searchParams.set('wsId' , path[4]);
-    url.searchParams.set('dmsId', path[6]);
-
-    document.location.href = url.toString();
 
 }

@@ -238,6 +238,15 @@ select#workspace {
     padding : 8px 16px;
 }
 
+.blue-theme #properties {
+    background   : var(--color-yellow-400) !important;
+    border-color : var(--color-yellow-400) !important;
+}
+.blue-theme #properties:hover {
+    background   : var(--color-yellow-500) !important;
+    border-color : var(--color-yellow-500) !important;
+}
+
 
 /*  ACTIONS */
 /* ----------------------------------------------------------------------------- */
@@ -475,7 +484,7 @@ select#workspace {
     .filter > .label ,
     .filter > .property-name {
         background  : var(--color-surface-level-3);
-        line-height : 38px;
+        line-height : 34px;
         padding     : 0px 20px;
         text-align  : left;
     }

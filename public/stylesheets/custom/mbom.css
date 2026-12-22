@@ -1,0 +1,70 @@
+/*  STYLES OF THE ADD-ONS IN /javascripts/custom/mbom.js
+    The layout of the editor itself stays in /stylesheets/apps/mbom.css, which is the unchanged original. */
+
+
+/* Item picker, laid out like the landing screen of the Product Data Explorer */
+#mbom-chooser {
+    --width-chooser-list : 420px;
+    --padding-chooser-h  : 60px;
+}
+#mbom-chooser-intro {
+    left     : var(--padding-chooser-h);
+    position : absolute;
+    right    : var(--padding-chooser-h);
+    top      : 32px;
+}
+.mbom-chooser-title {
+    font-size     : 22px;
+    font-weight   : 700;
+    margin-bottom : 8px;
+}
+.mbom-chooser-text {
+    color     : var(--color-gray-500);
+    max-width : 900px;
+}
+#mbom-chooser > #recents,
+#mbom-chooser > #search {
+    bottom   : 40px;
+    position : absolute;
+    top      : 130px;
+    width    : var(--width-chooser-list);
+}
+#mbom-chooser > #recents { left  : var(--padding-chooser-h); }
+#mbom-chooser > #search  { left  : calc(var(--padding-chooser-h) * 2 + var(--width-chooser-list)); }
+
+
+/* Panel widths dragged by the user. With the viewer off the original layout splits 50 / 50; once the
+   MBOM width has been dragged in that layout it follows --width-mbom like all other layouts. */
+body.custom-split.mode-ebom.no-viewer #mbom  { width : var(--width-mbom); }
+body.custom-split.mode-ebom.no-viewer #tabs  { left : 0px; right : calc(var(--width-mbom) + (2 * var(--border-h))); width : auto; }
+body.custom-split.details-on.no-viewer #mbom { width : var(--width-mbom); }
+body.custom-split.details-on.no-viewer #tabs { left : 0px; right : calc(var(--width-mbom) + (2 * var(--border-h)) + var(--width-details)); width : auto; }
+
+.panel-splitter {
+    cursor   : col-resize;
+    position : absolute;
+    z-index  : 20;
+}
+.panel-splitter::after {
+    background  : transparent;
+    bottom      : 0px;
+    content     : '';
+    left        : 50%;
+    margin-left : -2px;
+    position    : absolute;
+    top         : 0px;
+    transition  : background 0.15s ease;
+    width       : 4px;
+}
+.panel-splitter:hover::after,
+.panel-splitter.active::after { background : var(--color-selected-background, #0696d7); }
+body.resizing-panels,
+body.resizing-panels * { cursor : col-resize !important; user-select : none; }
+
+
+/* The label next to the input fields for new processes was squeezed to "Add P" */
+#mbom-add-text {
+    flex-shrink   : 0;
+    padding-right : 12px;
+}
+#mbom-add-name { min-width : 60px; }

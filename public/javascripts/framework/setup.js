@@ -973,7 +973,12 @@ function matchWorkspaces() {
         A workspace the matching below cannot identify - because this tenant names it something
         the alias list does not know - therefore keeps the value that was working until now
         instead of being overwritten with a zero, which would silently disable the applications
-        that use it. Only a workspace which was never configured stays at zero.               */
+        that use it. Only a workspace which was never configured stays at zero.
+
+        That only holds for an id this tenant actually has. Ids are numbered per tenant : one
+        that is missing in the list just read from the tenant is a leftover of the tenant this
+        server was connected to before, and keeping it makes applications ask for a workspace
+        that does not exist. It starts at zero, and can still be picked from the list by hand. */
     let current = (typeof setupStatus.workspaceIds === 'object' && setupStatus.workspaceIds !== null) ? setupStatus.workspaceIds : {};
 
     for(let entry of setupStatus.workspaceKeys) {
@@ -987,11 +992,17 @@ function matchWorkspaces() {
 
         if(isNaN(existing) || (existing < 0)) existing = 0;
 
+        let available = false;
+
+        for(let workspace of setupWorkspaces) {
+            if(String(workspace.id) === String(existing)) { available = true; break; }
+        }
+
         rows.push({
             key      : entry.key,
             label    : entry.label,
             aliases  : entry.aliases,
-            id       : existing,
+            id       : available ? existing : 0,
             existing : existing,
             title    : '',
             matched  : false
@@ -1532,10 +1543,11 @@ function applyTheme(value) {
 
     let name = String((typeof value === 'undefined') ? '' : value).toLowerCase();
 
-    $('body').removeClass('light-theme dark-theme black-theme fusion-theme');
+    $('body').removeClass('light-theme dark-theme black-theme blue-theme fusion-theme');
 
          if(name ===   'dark') $('body').addClass(  'dark-theme');
     else if(name ===  'black') $('body').addClass( 'black-theme');
+    else if(name === 'blue')   $('body').addClass('blue-theme');
     else if(name === 'fusion') $('body').addClass('fusion-theme');
     else                       $('body').addClass( 'light-theme');
 

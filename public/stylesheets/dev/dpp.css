@@ -1,0 +1,45 @@
+/* Digital Product Passports */
+:root {
+
+    --dpp-border-vertical   : 20px;
+    --dpp-border-horizontal : 30px;
+
+    --dpp-width-details : 34%;
+    --dpp-height-files  : 200px;
+
+}
+body.dpp-phone {
+
+    --dpp-border-vertical   : 8px;
+    --dpp-border-horizontal : 8px;
+
+}
+
+#dpp-list,
+#dpp-item {
+    border-width : var(--dpp-border-vertical) var(--dpp-border-horizontal);
+}
+#dpp-item .item-content > div {
+    border-width : var(--dpp-border-vertical) var(--dpp-border-horizontal);
+}
+
+
+/* ----- Desktop and tablet : details on the left, viewer top right, files at the bottom ----- */
+body:not(.dpp-phone) #dpp-item > .item-content > #dpp-details {
+    top    : 0px;
+    left   : 0px;
+    bottom : 0px;
+    width  : var(--dpp-width-details);
+}
+body:not(.dpp-phone) #dpp-item > .item-content > #dpp-viewer {
+    top    : 0px;
+    right  : 0px;
+    left   : var(--dpp-width-details);
+    bottom : var(--dpp-height-files);
+}
+body:not(.dpp-phone) #dpp-item > .item-content > #dpp-files {
+    right  : 0px;
+    bottom : 0px;
+    left   : var(--dpp-width-details);
+    height : var(--dpp-height-files);
+}

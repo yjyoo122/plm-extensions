@@ -2,10 +2,11 @@ extends ../framework/layout
 
 block head
 
-    link(rel='stylesheet', href='/stylesheets/apps/matrix.css')
-    script(src='/javascripts/apps/matrix.js')
-    script.
-        config = !{JSON.stringify(config)};
+    link(rel='stylesheet', href='/stylesheets/dev/matrix.css')
+    //- link(rel='stylesheet', href='/stylesheets/custom/matrix.css')
+
+    script(src='/javascripts/dev/matrix.js')
+    //- script(src='/javascripts/custom/matrix.js')
 
 block body
 
@@ -16,20 +17,24 @@ block body
             #header-title= title
             #header-subtitle
             #header-toolbar
-                .button#button-toggle-details.with-icon.icon-details(title='Toggle selected item details on/off') Toggle Details
-                .button#button-toggle-viewer.with-icon.icon-save.default(title='Click to toggle size of the viewer') Save
+                #create-button.button.with-icon.icon-add.hidden.default
                 #header-avatar
         
         #main.screen
 
-            table#matrix
-                thead   
-                tbody#matrix-body
-
-            #details.panel
-                .panel-header   
-                    .panel-title Details 
-                    .panel-toolbar 
-                        .button.icon.icon-bookmark#bookmark
-                        .button.icon.icon-open#open
-                .panel-content.surface-level-2.compact#details-sections
+            #tree.surface-level-1
+            #details.surface-level-2.pos-abs-right
+            #status-bar.surface-level-1.pos-abs-bottom.hidden
+                #status-bar-missing.button(title="Click to filter / reset filter")
+                    .status-bar-counter 
+                    .status-bar-label
+                #status-bar-failure.button(title="Click to filter / reset filter")
+                    .status-bar-counter 
+                    .status-bar-label
+                #status-bar-pending.button(.buttontitle="Click to filter / reset filter")
+                    .status-bar-counter 
+                    .status-bar-label
+                #status-bar-success.button(title="Click to filter / reset filter")
+                    .status-bar-counter 
+                    .status-bar-label
+            #create.dialog

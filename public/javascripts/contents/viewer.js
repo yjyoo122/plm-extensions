@@ -9,6 +9,10 @@ let splitPartNumberBy, splitPartNumberIndexes, splitPartNumberSpacer;
 
 const colorModelSelected    = new THREE.Vector4(0.02, 0.58, 0.84, 0.5);
 const colorModelHighlighted = new THREE.Vector4(0.9, 0.1, 0.1, 0.5);
+const colorModelBoundingBox = new THREE.Vector4(1.0, 0.85, 0.0, 0.8);
+
+const boundingBoxTagSource  = 'boundingBox';
+const selectModelsTagSource = 'selectModels';
 
 const vectorRange = [ 
     new THREE.Vector4(206/255, 101/255, 101/255, 0.8),
@@ -53,6 +57,13 @@ const viewerBGColors = {
         'level-3' : [238, 238, 238],
         'level-4' : [217, 217, 217],
         'level-5' : [204, 204, 204]
+    },
+    blue : {
+        'level-1' : [255, 255, 255],
+        'level-2' : [246, 247, 249],
+        'level-3' : [236, 238, 242],
+        'level-4' : [217, 221, 228],
+        'level-5' : [197, 203, 213]
     },    
 }
 
@@ -106,13 +117,18 @@ function initViewer(id, link, viewables, params) {
     viewerInstance.link               = link;
     viewerInstance.viewable           = null;
     viewerInstance.viewables          = viewables;
-    viewerInstance.features           = params.features;
+    viewerInstance.features           = getViewerFeatures(params);
     viewerInstance.dataInstances      = [],
     viewerInstance.hiddenInstances    = [],
     viewerInstance.disableSelectEvent = false;
     viewerInstance.objectTreeCreated  = false;
     viewerInstance.geometryLoaded     = false;
     viewerInstance.instanceDataSet    = false;
+    viewerInstance.boundingBoxMode    = false;
+    viewerInstance.leafBoxes          = null;
+    viewerInstance.boundingBoxState   = null;
+
+    $('#' + id + '-customSelectionToolbar').removeClass('boundingbox-on').addClass('boundingbox-off');
 
     let surfaceLevel = getSurfaceLevel($('#' + id)).split('surface-')[1];
     
@@ -137,7 +153,7 @@ function initViewer(id, link, viewables, params) {
     if(!isBlank(params.lightPreset       )) viewerInstance.settings.lightPreset        = params.lightPreset;        else if(!isBlank(common.viewer.lightPreset       )) viewerInstance.settings.lightPreset        = common.viewer.lightPreset;
     if(!isBlank(params.cacheInstances    )) viewerInstance.settings.cacheInstances     = params.cacheInstances;     else if(!isBlank(common.viewer.cacheInstances    )) viewerInstance.settings.cacheInstances     = common.viewer.cacheInstances;
     if(!isBlank(params.cacheBoundingBoxes)) viewerInstance.settings.cacheBoundingBoxes = params.cacheBoundingBoxes; else if(!isBlank(common.viewer.cacheBoundingBoxes)) viewerInstance.settings.cacheBoundingBoxes = common.viewer.cacheBoundingBoxes;
-    
+
     $('#' + id).addClass('no-viewer-cube');
     $('#' + id + '-processing'      ).removeClass('hidden');
     $('#' + id + '-message'         ).addClass('hidden');
@@ -147,6 +163,16 @@ function initViewer(id, link, viewables, params) {
     viewerInstance.viewable = getPrimaryViewable(viewables);
 
     convertViewable(viewerInstance, params, 1);
+
+}
+function getViewerFeatures(params) {
+
+    let features = common.viewer.standardFeatures;
+    let keys     = Object.keys(params.features);
+
+    for(let key of keys) features[key] = params.features[key];
+
+    return features;
 
 }
 function getPrimaryViewable(viewables) {
@@ -161,6 +187,8 @@ function getPrimaryViewable(viewables) {
 function convertViewable(viewerInstance, params, attempt) {
 
     let viewable = viewerInstance.viewable;
+    
+    viewable.source = viewable.source || 'PLM';
 
     if((viewable.status === 'FAILED') && (attempt > conversionAttempts)) {
         $('#' + viewerInstance.id + '-processing').addClass('hidden');
@@ -174,7 +202,13 @@ function convertViewable(viewerInstance, params, attempt) {
 
     let elemProcessingMessage = $('#' + viewerInstance.id + '-processing-message').html('Getting Viewables');
 
-    if(viewable.status === 'DONE') {
+    if(viewable.source === 'Vault') {
+        $.get('/vault/svf', { link : viewable.svf.url }, function(response) {
+            elemProcessingMessage.html('');
+            viewable.location = response.data.url;
+            launchViewer(viewerInstance, params);
+        });
+    } else if(viewable.status === 'DONE') {
         elemProcessingMessage.html('');
         launchViewer(viewerInstance, params);
         return;
@@ -215,6 +249,8 @@ function launchViewer(viewerInstance, params) {
 
     let viewable = viewerInstance.viewable;
 
+    viewable.location = viewable.location || 'urn:'+ viewable.urn
+
     $('#' + viewerInstance.id + '-processing').addClass('hidden');
 
     if((!viewerInstance.startupCompleted) || (params.restartViewer)) {
@@ -234,6 +270,10 @@ function launchViewer(viewerInstance, params) {
             }
         }; // see https://aps.autodesk.com/en/docs/viewer/v7/reference/globals/TypeDefs/InitOptions/
 
+        if(viewable.source === 'Vault') {
+            options = { env : 'Local' };
+        }
+
         Autodesk.Viewing.Initializer(options, function() {
 
             let elemViewer     = document.getElementById(viewerInstance.id);
@@ -246,11 +286,13 @@ function launchViewer(viewerInstance, params) {
 
             viewerInstance.viewer.panelId = viewerInstance.id;   // required by viewer events to identify the right instance
 
-            viewerInstance.viewer.addEventListener(Autodesk.Viewing.TOOLBAR_CREATED_EVENT,       onViewerToolbarCreated   );
-            viewerInstance.viewer.addEventListener(Autodesk.Viewing.GEOMETRY_LOADED_EVENT,       onViewerGeometryLoaded   );
-            viewerInstance.viewer.addEventListener(Autodesk.Viewing.OBJECT_TREE_CREATED_EVENT,   onViewerObjectTreeCreated);
-            viewerInstance.viewer.addEventListener(Autodesk.Viewing.SELECTION_CHANGED_EVENT,     onViewerSelectionChanged );
-            viewerInstance.viewer.addEventListener(Autodesk.Viewing.VIEWER_STATE_RESTORED_EVENT, onViewerStateRestored    );
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.TOOLBAR_CREATED_EVENT,       onViewerToolbarCreated      );
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.GEOMETRY_LOADED_EVENT,       onViewerGeometryLoaded      );
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.OBJECT_TREE_CREATED_EVENT,   onViewerObjectTreeCreated   );
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.SELECTION_CHANGED_EVENT,     onViewerSelectionChanged    );
+            viewerInstance.viewer.addEventListener('partNumberTagClicked',                      onViewerBoundingBoxTagClicked);
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.SELECTION_CHANGED_EVENT,     onViewerBoundingBoxSelection);  // separate listener, as applications override onViewerSelectionChanged
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.VIEWER_STATE_RESTORED_EVENT, onViewerStateRestored       );
 
             if(params.syncViewpoint) {
                 viewerInstance.viewer.addEventListener(Autodesk.Viewing.CAMERA_CHANGE_EVENT , (event) => {
@@ -269,6 +311,9 @@ function launchViewer(viewerInstance, params) {
                 return;
             }      
 
+            // Remember if shift was pressed when clicking in the viewer (used by the bounding box mode)
+            elemViewer.addEventListener('mousedown', function(e) { viewerInstance.shiftClick = e.shiftKey; }, true);
+
             if(!isBlank(viewerFeatures.contextMenu)) {
                 if(!viewerFeatures.contextMenu) viewerInstance.viewer.setContextMenu(null);
             }
@@ -280,9 +325,16 @@ function launchViewer(viewerInstance, params) {
         });
     
     } else {
+
+        // Disable custom viewer extensions
+        const extensionListViews = viewerInstance.viewer.getExtension("componentsListViews");
+        if (extensionListViews)    viewerInstance.viewer.unloadExtension("componentsListViews");
+        const extensionTags      = viewerInstance.viewer.getExtension("PartNumberTags");
+        if (extensionTags)       viewerInstance.viewer.unloadExtension("PartNumberTags");
         
         viewerLeaveMarkupMode({ id : viewerInstance.id });
         viewerUnloadAllModels({ id : viewerInstance.id });
+        viewerCloseFileBrowser(viewerInstance);
         $('#' + viewerInstance.id).show();
         loadViewableInViewer(viewerInstance)
 
@@ -306,7 +358,7 @@ function loadViewableInViewer(viewerInstance) {
         });
     } else {
 
-        Autodesk.Viewing.Document.load('urn:'+ viewable.urn, function(doc) {
+        Autodesk.Viewing.Document.load(viewable.location, function(doc) {
 
             viewer.setGhosting(true);
             viewer.setGroundReflection(viewerSettings.groundReflection);
@@ -361,7 +413,9 @@ function onDocumentLoadFailure() {
     console.error('Failed launching viewer');
 }
 function initViewerDone(id) {
+    
     $('#' + id + '-progress').addClass('hidden');
+
 }
 function onViewerToolbarCreated(event) {  
     event.target.toolbar.setVisible(false); 
@@ -448,6 +502,19 @@ function setViewerFeatures(viewerInstance) {
 
                 viewerAddMarkupControls(viewerInstance); 
             
+            } else if(feature === 'tags') {
+
+                viewerInstance.viewer.loadExtension('PartNumberTags');
+
+            } else if(feature === 'listViews') {
+
+                viewerInstance.viewer.loadExtension('componentsListViews',  {
+                    partNumberProperty    : "Part Number",
+                    componentNameProperty : "Name",
+                    hideOriginalModel     : true,
+                    switchToOrthographic  : true
+                });
+
             } else if(feature === 'selectFile') {
 
                 selectFiles = viewerInstance.features[feature]; 
@@ -456,13 +523,14 @@ function setViewerFeatures(viewerInstance) {
 
                 switch(feature) {
                     
-                    case 'hide'      : selectionToolbarFeatures.push(feature); break;
-                    case 'ghosting'  : selectionToolbarFeatures.push(feature); viewerInstance.ghosting  =  true; break;
-                    case 'highlight' : selectionToolbarFeatures.push(feature); viewerInstance.highlight = false; break;
-                    case 'single'    : selectionToolbarFeatures.push(feature); break;
-                    case 'fitToView' : selectionToolbarFeatures.push(feature); break;
-                    case 'reset'     : selectionToolbarFeatures.push(feature); break;
-                    case 'views'     : showViewsToolbar = true;      break;
+                    case 'hide'        : selectionToolbarFeatures.push(feature); break;
+                    case 'ghosting'    : selectionToolbarFeatures.push(feature); viewerInstance.ghosting  =  true; break;
+                    case 'highlight'   : selectionToolbarFeatures.push(feature); viewerInstance.highlight = false; break;
+                    case 'boundingBox' : selectionToolbarFeatures.push(feature); break;
+                    case 'single'      : selectionToolbarFeatures.push(feature); break;
+                    case 'fitToView'   : selectionToolbarFeatures.push(feature); break;
+                    case 'reset'       : selectionToolbarFeatures.push(feature); break;
+                    case 'views'       : showViewsToolbar = true;      break;
 
                 }
 
@@ -530,6 +598,8 @@ function setViewerInstanceData(viewerInstance) {
 
         extendViewerInstanceData(viewerInstance);
         onViewerLoadingDone     (viewerInstance);
+
+        settings[viewerInstance.id].afterCompletion(viewerInstance.id);
 
     });
 
@@ -666,7 +736,10 @@ function getViewerInstanceRunning(id, requires3D) {
     if(!viewerInstance.startupCompleted) return [ null, null, false ];
     if(typeof viewerInstance.viewer === 'undefined') return [ null, null, false ];
     
-    let proceed = (requires3D) ?  (!viewerInstance.viewer.model.is2d()) : true;
+    const hasModel  = (viewerInstance.viewer.model !== null);
+    const isDrawing = (!hasModel) ? false : viewerInstance.viewer.model.is2d();
+
+    let proceed = (requires3D) ? !isDrawing : true;
 
     return [ viewerInstance, viewerInstance.viewer, proceed ];
 
@@ -707,10 +780,11 @@ function getRootViewerInstance(elemClicked) {
 // File Browser
 function insertFileBrowser(viewerInstance) {
 
-    let elemFileBrowser = $('#' + viewerInstance.id + '-file-browser');
+    let elemFileBrowser = $('#' + viewerInstance.id + '-viewer-file-browser');
     let elemFileToolbar = $('#' + viewerInstance.id + '-customFileBrowserToolbar');
+    let elemFilesList   = $('#' + viewerInstance.id + '-viewer-file-browser-list');
 
-    if(viewerInstance.viewables.length > 1) {
+    if(viewerInstance.viewables.length > 0) {
 
         if(elemFileToolbar.length === 0) {
 
@@ -755,12 +829,18 @@ function insertFileBrowser(viewerInstance) {
                     $(this).closest('.viewer-file-browser').hide();
                 });
            
-            let elemFilesList = $('<div></div>').appendTo(elemFileBrowserPanel)
+            elemFilesList = $('<div></div>').appendTo(elemFileBrowserPanel)
                 .addClass('tiles')    
                 .addClass('list')    
                 .addClass('xl')    
                 .addClass('viewer-file-browser-list')    
                 .attr('id', viewerInstance.id + '-viewer-file-browser-list');
+
+        }
+
+        if(elemFilesList.length > 0) {
+
+            elemFilesList.children().remove();
 
             for(let viewerFile of viewerInstance.viewables) {
 
@@ -807,8 +887,8 @@ function insertFileBrowser(viewerInstance) {
                 $('<div></div>').appendTo(elemFileDetails)
                     .html('Date : ' + creationDate.toLocaleString());
 
-            }
-
+            }    
+            
         }
 
     } else if(elemFileToolbar.length > 0) elemFileToolbar.hide();
@@ -858,6 +938,11 @@ function viewerSwitchFile(elemClicked) {
     //     }, onDocumentLoadFailure);
             
     // }
+
+}
+function viewerCloseFileBrowser(viewerInstance) {
+
+    $('#' + viewerInstance.id + '-viewer-file-browser').hide();
 
 }
 
@@ -1010,6 +1095,8 @@ function onViewerSelectionChangedDone(viewerInstance, partNumbers, event) {}
 // Select / deselect items in the viewer
 function viewerSelectModel(partNumber, params) {
 
+    if(typeof partNumber === 'undefined') return;
+
     viewerSelectModels([partNumber], params);
 
 }
@@ -1031,7 +1118,10 @@ function viewerSelectModels(partNumbers, params) {
     let resetColors = params.resetColors ?? true;  // Reset colors of all componente before highlighting the partNumber(s)
     let keepHidden  = params.keepHidden  ?? true;  // Keep selectively hidden components hidden
     let usePath     = params.usePath     ?? false; // If list of paths is provided instead of part numbers
-    let color       = colorModelSelected; 
+    let showTags    = params.showTags    ?? false; // Display part number tags of the selected component(s) using the custom extension PartNumberTags
+    let color       = colorModelSelected;
+
+    if(!common.viewer.cachInstances) usePath = false;
 
     if(viewerInstance.hasOwnProperty('highlight')) highlight = viewerInstance.highlight;
 
@@ -1043,7 +1133,8 @@ function viewerSelectModels(partNumbers, params) {
         updateHiddenInstancesList(viewerInstance);
     }
 
-    let dbIds = [];
+    let dbIds    = [];
+    let tagDbIds = {};  // One dbId per part number, the extension tags all instances sharing the part number
     
     if(isolate)     viewer.hideAll();
     if(resetColors) viewer.clearThemingColors();
@@ -1055,8 +1146,10 @@ function viewerSelectModels(partNumbers, params) {
         let instanceNumber =  (usePath) ? dataInstance.path : dataInstance.partNumber;
 
         for(let partNumber of partNumbers) {
+            partNumber = partNumber.split('|').pop();
             if(instanceNumber === partNumber) {
                 dbIds.push(dataInstance.dbId);
+                if(!tagDbIds.hasOwnProperty(dataInstance.partNumber)) tagDbIds[dataInstance.partNumber] = dataInstance.dbId;
                 viewer.show(dataInstance.dbId);
                 isSelected = true;
                 if(highlight) viewer.setThemingColor(dataInstance.dbId, color, null, true );
@@ -1068,9 +1161,64 @@ function viewerSelectModels(partNumbers, params) {
     for(let hiddenInstance of viewerInstance.hiddenInstances) viewer.hide(hiddenInstance.dbId);
 
     viewerSetGhosting(viewerInstance, ghosting);
-    if(fitToView) viewer.fitToView(dbIds);
+    if(fitToView) fitToInstances(viewerInstance, dbIds);
+
+    if(showTags) insertSelectionTags(viewerInstance, Object.values(tagDbIds));
+    else         deleteSelectionTags(viewerInstance);
 
     viewerInstance.disableSelectEvent = false;
+
+}
+function fitToInstances(viewerInstance, dbIds) {
+
+    // Frame the union of the current world bounds of all given nodes (assemblies included),
+    // instead of relying on viewer.fitToView() which can misjudge the bounds of assemblies
+
+    let viewer       = viewerInstance.viewer;
+    let tree         = viewer.model.getInstanceTree();
+    let fragmentList = viewer.model.getFragmentList();
+    let bounds       = new THREE.Box3();
+    let fragmentBox  = new THREE.Box3();
+
+    if(tree && fragmentList) {
+        for(let dbId of dbIds) {
+            tree.enumNodeFragments(dbId, function(fragId) {
+                fragmentList.getWorldBounds(fragId, fragmentBox);
+                bounds.union(fragmentBox);
+            }, true);
+        }
+    }
+
+    if(bounds.isEmpty()) viewer.fitToView(dbIds);
+    else                 viewer.navigation.fitBounds(false, bounds);
+
+}
+async function insertSelectionTags(viewerInstance, dbIds) {
+
+    // Part number tags of viewerSelectModels (custom extension PartNumberTags), managed by a source of their own
+    // to not interfere with tags inserted by other features, e.g. the bounding box mode
+
+    let viewer        = viewerInstance.viewer;
+    let extensionTags = await viewer.loadExtension('PartNumberTags');
+
+    if(!extensionTags) return;
+
+    extensionTags.clearTagsBySource(selectModelsTagSource);
+
+    for(let dbId of dbIds) {
+        await extensionTags.insertTagForComponent(viewer.model, dbId, { source : selectModelsTagSource, includeOffscreen : true });
+    }
+
+    // New tags are only positioned by the extension on camera changes, so trigger the layout explicitly
+    extensionTags.layout();
+    requestAnimationFrame(function() { extensionTags.layout(); });
+
+}
+function deleteSelectionTags(viewerInstance) {
+
+    let extensionTags = viewerInstance.viewer.getExtension('PartNumberTags');
+
+    if(extensionTags) extensionTags.clearTagsBySource(selectModelsTagSource);
 
 }
 function viewerSelectAll(params) {
@@ -1090,6 +1238,7 @@ function viewerSelectAll(params) {
 
     viewerInstance.disableSelectEvent = true;
     viewer.showAll();
+    deleteSelectionTags(viewerInstance);
 
     if(!keepHidden) {
         viewerInstance.hiddenInstances = [];
@@ -1247,6 +1396,7 @@ function viewerResetSelection(params) {
 
     if(showAll) viewer.showAll();
     viewer.clearSelection();
+    deleteSelectionTags(viewerInstance);
 
     if(keepHidden) {
         for(let instance of viewerInstance.hiddenInstances) {
@@ -1777,12 +1927,13 @@ function addCustomSelectionToolbar(viewerInstance, selectionToolbarFeatures) {
     
     viewerInstance.viewer.toolbar.addControl(selectToolbar);
 
-    if(selectionToolbarFeatures.includes('hide')     ) viewerAddHideSelected    (viewerInstance.id, selectToolbar);
-    if(selectionToolbarFeatures.includes('ghosting') ) viewerAddGhostingToggle  (viewerInstance.id, selectToolbar);
-    if(selectionToolbarFeatures.includes('highlight')) viewerAddHighlightToggle (viewerInstance.id, selectToolbar);
-    if(selectionToolbarFeatures.includes('single')   ) viewerAddFitFirstInstance(selectToolbar);
-    if(selectionToolbarFeatures.includes('fitToView')) viewerAddFitToView       (selectToolbar);
-    if(selectionToolbarFeatures.includes('reset')    ) viewerAddResetButton     (selectToolbar);
+    if(selectionToolbarFeatures.includes('hide')       ) viewerAddHideSelected     (viewerInstance.id, selectToolbar);
+    if(selectionToolbarFeatures.includes('ghosting')   ) viewerAddGhostingToggle   (viewerInstance.id, selectToolbar);
+    if(selectionToolbarFeatures.includes('highlight')  ) viewerAddHighlightToggle  (viewerInstance.id, selectToolbar);
+    if(selectionToolbarFeatures.includes('boundingBox')) viewerAddBoundingBoxToggle(viewerInstance.id, selectToolbar);
+    if(selectionToolbarFeatures.includes('single')     ) viewerAddFitFirstInstance(selectToolbar);
+    if(selectionToolbarFeatures.includes('fitToView')  ) viewerAddFitToView       (selectToolbar);
+    if(selectionToolbarFeatures.includes('reset')      ) viewerAddResetButton     (selectToolbar);
 
 }
 function addCustomControl(toolbar, id, icon, tooltip) {
@@ -1983,10 +2134,12 @@ function updateHiddenInstancesList(viewerInstance) {
 
             $('<div></div>').appendTo(elemHiddenInstanceLabel)
                 .addClass('hidden-instance-number')
+                .addClass('nowrap')
                 .html(instance.partNumber);
 
             $('<div></div>').appendTo(elemHiddenInstanceLabel)
                 .addClass('hidden-instance-name')
+                .addClass('nowrap')                
                 .html(instance.name);
 
             $('<div></div>').appendTo(elemHiddenInstance)
@@ -2113,6 +2266,335 @@ function toggleSelectionHighlight(viewerInstance, enabled) {
 }
 
 
+// Custom Controls : Bounding Box Toggle
+// While enabled, selecting geometry highlights all components within the bounding box of the selection (yellow),
+// ghosts (or hides, if ghosting is disabled in the toolbar) all other components and tags the highlighted components with their part numbers.
+// If nothing is selected when enabled, the next click on a component applies it
+function viewerAddBoundingBoxToggle(id, toolbar) {
+
+    let buttonOff = addCustomControl(toolbar, id + '-button-toggle-boundingbox-off', 'icon-select', 'Enable bounding box mode: Select a component to find all components within its bounding box');
+        buttonOff.addClass('button-toggle-boundingbox-off');
+        buttonOff.onClick = function(event) { 
+            let viewerInstance = getEventViewerInstance(event);
+            $('#' + viewerInstance.id + '-customSelectionToolbar').addClass('boundingbox-on').removeClass('boundingbox-off');
+            viewerToggleBoundingBox(viewerInstance, true);
+        };
+
+    let buttonOn = addCustomControl(toolbar, id + '-button-toggle-boundingbox-on', 'icon-select', 'Disable bounding box mode');
+        buttonOn.addClass('button-toggle-boundingbox-on');
+        buttonOn.onClick = function(event) { 
+            let viewerInstance = getEventViewerInstance(event);
+            $('#' + viewerInstance.id + '-customSelectionToolbar').removeClass('boundingbox-on').addClass('boundingbox-off');
+            viewerToggleBoundingBox(viewerInstance, false);
+        };
+
+    toolbar.addClass('boundingbox-off');
+
+}
+function onViewerBoundingBoxSelection(event) {
+
+    let viewerInstance = getViewerInstance(event.target.panelId);
+
+    if(viewerInstance === null           ) return;
+    if(!viewerInstance.boundingBoxMode   ) return;
+    if( viewerInstance.disableSelectEvent) return;
+
+    // Click on the viewer background: remove the tags, the mode stays enabled for the next click
+    if(!event.dbIdArray || event.dbIdArray.length === 0) {
+        let extensionTags = viewerInstance.viewer.getExtension('PartNumberTags');
+        if(extensionTags) extensionTags.clearTagsBySource(boundingBoxTagSource);
+        viewerInstance.boundingBoxState = null;
+        return;
+    }
+
+    // Shift-click on a component of the current bounding box: remove it from the box
+    if(viewerInstance.shiftClick && (viewerInstance.boundingBoxState !== null)) {
+        viewerRemoveFromBoundingBox(viewerInstance, event.dbIdArray);
+        return;
+    }
+
+    viewerProcessBoundingBox(viewerInstance, event.dbIdArray);
+
+}
+function viewerToggleBoundingBox(viewerInstance, enabled) {
+
+    let viewer = viewerInstance.viewer;
+
+    viewerInstance.boundingBoxMode = enabled;
+
+    if(enabled) {
+
+        // Process the current selection, if any
+        let selection = viewer.getSelection();
+        if(selection.length > 0) viewerProcessBoundingBox(viewerInstance, selection);
+
+    } else {
+
+        viewerInstance.disableSelectEvent = true;
+        viewerInstance.boundingBoxState   = null;
+
+        let extensionTags = viewer.getExtension('PartNumberTags');
+        if(extensionTags) extensionTags.clearTagsBySource(boundingBoxTagSource);
+
+        viewer.clearThemingColors();
+        viewer.showAll();
+        for(let hiddenInstance of viewerInstance.hiddenInstances) viewer.hide(hiddenInstance.dbId);
+        viewerSetGhosting(viewerInstance, true);
+
+        if(viewerInstance.highlight) toggleSelectionHighlight(viewerInstance, true);
+
+        viewerInstance.disableSelectEvent = false;
+
+    }
+
+}
+function viewerProcessBoundingBox(viewerInstance, selectedDbIds) {
+
+    if(!viewerInstance.instanceDataSet) return;
+
+    let viewer       = viewerInstance.viewer;
+    let model        = viewer.model;
+    let instanceTree = model.getInstanceTree();
+
+    if(!instanceTree) return;
+
+    viewerInstance.disableSelectEvent = true;
+
+    let leafBoxes = viewerGetLeafBoxes(viewerInstance);
+    let selectBox = new THREE.Box3();
+
+    for(let dbId of selectedDbIds) selectBox.union(viewerGetNodeBox(model, dbId));
+
+    if(selectBox.isEmpty()) { viewerInstance.disableSelectEvent = false; return; }
+
+    // Find all components (leafs) which are located in the bounding box of the selection
+    let contained = (common.viewer.boundingBoxMatch === 'contained');
+    let dbIds     = [];
+    let numbers   = {};
+
+    for(let dataInstance of viewerInstance.dataInstances) {
+        let box = leafBoxes.get(dataInstance.dbId);
+        if(typeof box === 'undefined') continue;
+        if(viewerInstance.hiddenInstances.some(hidden => hidden.dbId === dataInstance.dbId)) continue;
+        let match = (contained) ? selectBox.containsBox(box) : selectBox.intersectsBox(box);
+        if(match) {
+            dbIds.push(dataInstance.dbId);
+            if(typeof numbers[dataInstance.partNumber] === 'undefined') numbers[dataInstance.partNumber] = dataInstance.dbId;
+        }
+    }
+
+    // Part number of the component the user selected
+    let selectedPartNumber = viewerGetDbIdPartNumber(viewerInstance, selectedDbIds[0]);
+
+    // Highlight in yellow, ghost everything else
+    viewer.clearSelection();
+    viewer.clearThemingColors();
+    viewer.isolate(dbIds);
+    viewerSetGhosting(viewerInstance, true);   // follows the ghosting toggle if present, otherwise ghosted
+
+    for(let dbId of dbIds) viewer.setThemingColor(dbId, colorModelBoundingBox, null, true);
+
+    // The selected component always stays blue
+    for(let dbId of selectedDbIds) viewer.setThemingColor(dbId, colorModelSelected, null, true);
+
+    viewerInstance.disableSelectEvent = false;
+
+    let partNumbers = Object.keys(numbers);
+
+    if((selectedPartNumber !== null) && (!partNumbers.includes(selectedPartNumber))) partNumbers.push(selectedPartNumber);
+
+    viewerInstance.boundingBoxState = { dbIds : dbIds, selectedDbIds : [...selectedDbIds], selectedPartNumber : selectedPartNumber };
+
+    // Insert part number tags, then report the result
+    viewerInsertBoundingBoxTags(viewerInstance, Object.values(numbers)).then(function() {
+        // Tags apply their own colors, so set the selected component to blue again
+        for(let dbId of selectedDbIds) viewer.setThemingColor(dbId, colorModelSelected, null, true);
+        onViewerBoundingBoxDone(viewerInstance, partNumbers, selectedPartNumber);
+    });
+
+}
+function viewerGetNodeBox(model, dbId) {
+
+    let box          = new THREE.Box3();
+    let fragBox      = new THREE.Box3();
+    let fragList     = model.getFragmentList();
+    let instanceTree = model.getInstanceTree();
+
+    instanceTree.enumNodeFragments(dbId, function(fragId) {
+        fragList.getWorldBounds(fragId, fragBox);
+        box.union(fragBox);
+    }, true);
+
+    return box;
+
+}
+function viewerGetLeafBoxes(viewerInstance) {
+
+    // Boxes of the original geometry, cached per viewable
+    if(viewerInstance.leafBoxes !== null) return viewerInstance.leafBoxes;
+
+    let viewer       = viewerInstance.viewer;
+    let model        = viewer.model;
+    let instanceTree = model.getInstanceTree();
+    let leafBoxes    = new Map();
+
+    // Measure the original geometry, even if the user has exploded the model
+    let explodeScale = viewer.getExplodeScale();
+    if(explodeScale > 0) viewer.explode(0);
+
+    for(let dataInstance of viewerInstance.dataInstances) {
+        if(instanceTree.getChildCount(dataInstance.dbId) === 0) {
+            let box = viewerGetNodeBox(model, dataInstance.dbId);
+            if(!box.isEmpty()) leafBoxes.set(dataInstance.dbId, box);
+        }
+    }
+
+    if(explodeScale > 0) viewer.explode(explodeScale);
+
+    viewerInstance.leafBoxes = leafBoxes;
+
+    return leafBoxes;
+
+}
+function viewerGetDbIdPartNumber(viewerInstance, dbId) {
+
+    // Walk up the tree until a node with a part number is found
+    let instanceTree = viewerInstance.viewer.model.getInstanceTree();
+
+    while((dbId !== null) && (typeof dbId !== 'undefined') && (dbId > 0)) {
+        for(let dataInstance of viewerInstance.dataInstances) {
+            if(dataInstance.dbId === dbId) return dataInstance.partNumber;
+        }
+        dbId = instanceTree.getNodeParentId(dbId);
+    }
+
+    return null;
+
+}
+function viewerIsInSubtree(instanceTree, dbId, rootDbId) {
+
+    while((dbId !== null) && (typeof dbId !== 'undefined') && (dbId > 0)) {
+        if(dbId === rootDbId) return true;
+        dbId = instanceTree.getNodeParentId(dbId);
+    }
+
+    return false;
+
+}
+// Shift-click: remove the clicked components from the bounding box (hidden or ghosted, depending on the ghosting toggle) and their tags
+function viewerRemoveFromBoundingBox(viewerInstance, clickedDbIds) {
+
+    let viewer = viewerInstance.viewer;
+
+    viewerInstance.disableSelectEvent = true;
+    viewer.clearSelection();
+    viewerInstance.disableSelectEvent = false;
+
+    viewerHideBoundingBoxInstances(viewerInstance, clickedDbIds);
+
+}
+// Click on a tag of the bounding box mode: the extension removed the tag already, now hide / ghost its components
+function onViewerBoundingBoxTagClicked(event) {
+
+    let viewerInstance = getViewerInstance(event.target.panelId);
+
+    if(viewerInstance === null                         ) return;
+    if(!viewerInstance.boundingBoxMode                 ) return;
+    if(viewerInstance.boundingBoxState === null        ) return;
+    if(!event.sources.has(boundingBoxTagSource)        ) return;
+
+    viewerHideBoundingBoxInstances(viewerInstance, event.instances.map(instance => instance.dbId));
+
+}
+function viewerHideBoundingBoxInstances(viewerInstance, dbIds) {
+
+    let viewer       = viewerInstance.viewer;
+    let instanceTree = viewer.model.getInstanceTree();
+    let state        = viewerInstance.boundingBoxState;
+    let removed      = state.dbIds.filter(dbId => dbIds.some(id => viewerIsInSubtree(instanceTree, dbId, id)));
+
+    if(removed.length === 0) return;
+
+    state.dbIds = state.dbIds.filter(dbId => !removed.includes(dbId));
+
+    viewerInstance.disableSelectEvent = true;
+
+    for(let dbId of removed) {
+        viewer.hide(dbId);
+        viewer.setThemingColor(dbId, null, null, true);
+    }
+
+    viewerSetGhosting(viewerInstance, true);
+
+    // Part numbers still in the box
+    let remaining = {};
+    let affected  = {};
+
+    for(let dataInstance of viewerInstance.dataInstances) {
+        if(state.dbIds.includes(dataInstance.dbId)) remaining[dataInstance.partNumber] = true;
+        if(removed.includes(dataInstance.dbId)    ) affected[dataInstance.partNumber]  = true;
+    }
+
+    // Remove tags without remaining instances, remove links to removed instances from all others
+    let extensionTags = viewer.getExtension('PartNumberTags');
+
+    if(extensionTags) {
+
+        for(let partNumber of Object.keys(affected)) {
+
+            let key   = extensionTags.makeGroupKey(viewer.model, partNumber);
+            let group = extensionTags.groups.get(key);
+
+            if(!group) continue;
+
+            if(!remaining[partNumber]) {
+                extensionTags.removeGroup(key);
+            } else {
+                extensionTags.replaceGroupInstances(group, group.instances.filter(instance => !removed.includes(instance.dbId)));
+            }
+
+        }
+
+        extensionTags.layout();
+
+    }
+
+    // The selected component stays blue, if still in the box
+    for(let dbId of state.selectedDbIds) {
+        if(state.dbIds.some(id => viewerIsInSubtree(instanceTree, id, dbId))) viewer.setThemingColor(dbId, colorModelSelected, null, true);
+    }
+
+    viewerInstance.disableSelectEvent = false;
+
+    onViewerBoundingBoxDone(viewerInstance, Object.keys(remaining), state.selectedPartNumber);
+
+}
+async function viewerInsertBoundingBoxTags(viewerInstance, dbIds) {
+
+    let viewer = viewerInstance.viewer;
+
+    // Loads the extension if not yet done (feature 'tags') 
+    let extensionTags = await viewer.loadExtension('PartNumberTags');
+
+    if(!extensionTags) return;
+
+    extensionTags.clearTagsBySource(boundingBoxTagSource);
+
+    for(let dbId of dbIds) {
+        await extensionTags.insertTagForComponent(viewer.model, dbId, { source : boundingBoxTagSource });
+    }
+
+    // New tags are only positioned by the extension on camera changes, so trigger the layout explicitly
+    extensionTags.layout();
+    requestAnimationFrame(function() { extensionTags.layout(); });
+
+}
+// Callback after bounding box mode updated the viewer. Override in applications.
+// partNumbers : all part numbers in the viewer (within the bounding box), including the selected one
+// selectedPartNumber : part number of the component initially selected by the user
+function onViewerBoundingBoxDone(viewerInstance, partNumbers, selectedPartNumber) {}
+
+
 // Custom Controls : Fit first instance to view
 function viewerAddFitFirstInstance(toolbar) {
 
@@ -2208,7 +2690,7 @@ function viewerAddViewsToolbar(viewerInstance) {
     
     addCustomViewControl(viewerInstance, newToolbar, 'my-view-home-button', 'home', 'icon-home', 'Home');
 
-    if(!isiPad) {
+    if(!isTablet) {
 
         addCustomViewControl(viewerInstance, newToolbar, 'my-view-front-button' , 'front' , 'icon-north-east', 'Front View');
         addCustomViewControl(viewerInstance, newToolbar, 'my-view-back-button'  , 'back'  , 'icon-south-west', 'Back View');
@@ -2526,13 +3008,13 @@ function viewerSaveItemMarkup(viewerId) {
 
     $('#overlay').show();
 
-    viewerCaptureScreenshot('viewer', fieldId, function() {
+    viewerCaptureScreenshot(viewerId, fieldId, function() {
 
         let elemMarkupImage = $('#' + fieldId);
 
         let params = { 
-            link      : linkItem,
-            image     : {
+            link  : linkItem,
+            image : {
                 fieldId : fieldId,
                 value   : elemMarkupImage[0].toDataURL('image/jpg')
             }
@@ -2572,26 +3054,126 @@ function viewerCaptureScreenshot(viewerId, canvasId, callback) {
             var screenshot  = new Image();
             var imageWidth  = viewer.container.clientWidth;
             var imageHeight = viewer.container.clientHeight;
+            var noMarkup    = ((typeof viewerInstance.markup === 'undefined') || ($('#' + viewerId + '-markup-toolbar').hasClass('hidden')));
+
+            // screenshot.onload = function () {
+                    
+            //     let canvas        = document.getElementById(canvasId);
+            //         canvas.width  = viewer.container.clientWidth;
+            //         canvas.height = viewer.container.clientHeight;
+
+            //     let context = canvas.getContext('2d');
+            //         context.clearRect(0, 0, canvas.width, canvas.height);
+            //         context.drawImage(screenshot, 0, 0, canvas.width, canvas.height); 
+                  
+            //     if(noMarkup) {
+            //         callback();
+            //     } else {   
+            //         viewerInstance.markup.renderToCanvas(context, function() {
+            //             callback();
+            //         });
+            //     }
+                    
+            // }
 
             screenshot.onload = function () {
-                    
-                let canvas        = document.getElementById(canvasId);
-                    canvas.width  = viewer.container.clientWidth;
-                    canvas.height = viewer.container.clientHeight;
 
-                let context = canvas.getContext('2d');
-                    context.clearRect(0, 0, canvas.width, canvas.height);
-                    context.drawImage(screenshot, 0, 0, canvas.width, canvas.height); 
-                    
-                if(!$('#' + viewerId + '-markup-toolbar').hasClass('hidden')) {
-                    viewerInstance.markup.renderToCanvas(context, function() {
-                        callback();
-                    });
+                /* Contains AI generated code */
+
+                let canvas =
+                    document.getElementById(
+                        canvasId
+                    );
+
+                canvas.width =
+                    viewer.container.clientWidth;
+
+                canvas.height =
+                    viewer.container.clientHeight;
+
+                let context =
+                    canvas.getContext('2d');
+
+                context.clearRect(
+                    0,
+                    0,
+                    canvas.width,
+                    canvas.height
+                );
+
+                /*
+                * 1. APS/WebGL scene
+                */
+                context.drawImage(
+                    screenshot,
+                    0,
+                    0,
+                    canvas.width,
+                    canvas.height
+                );
+
+
+                /*
+                * 3. PartNumberTags
+                *
+                * Defined here so it can be called either
+                * directly or after Markups has finished.
+                */
+                const renderPartNumberTags =
+                    function () {
+
+                        const partNumberTags =
+                            viewer.getExtension(
+                                'PartNumberTags'
+                            );
+
+                        if (
+                            partNumberTags &&
+                            typeof partNumberTags
+                                .renderToCanvas ===
+                                'function'
+                        ) {
+
+                            partNumberTags
+                                .renderToCanvas(
+                                    context,
+                                    function () {
+                                        callback();
+                                    }
+                                );
+
+                        } else {
+
+                            callback();
+                        }
+                    };
+
+
+                /*
+                * 2. Autodesk Markups
+                */
+                if (noMarkup) {
+
+                    renderPartNumberTags();
+
                 } else {
-                    callback();
+
+                    viewerInstance.markup
+                        .renderToCanvas(
+                            context,
+                            function () {
+
+                                /*
+                                * Markups first, tags last,
+                                * matching their visual
+                                * stacking in the Viewer.
+                                */
+                                renderPartNumberTags();
+                            }
+                        );
                 }
-                    
-            }
+            };
+
             viewer.getScreenShot(imageWidth, imageHeight, function (blobURL) {
                 screenshot.src = blobURL;
             });

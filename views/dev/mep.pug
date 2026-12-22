@@ -1,0 +1,208 @@
+extends ../framework/layout
+
+block head
+    
+    link(rel='stylesheet', href='/stylesheets/dev/mep.css')
+    //- link(rel='stylesheet', href='/stylesheets/custom/mep.css')
+
+    script(src='/javascripts/dev/mep.js')
+    //- script(src='/javascripts/custom/mep.js')
+
+block body
+
+    body.surface-level-1.no-details.screen-landing.no-dashboard.no-processes
+
+        #header.dark
+            #header-logo
+            #header-title= title
+            #header-subtitle.hidden
+            #header-toolbar
+                #home.button.icon.icon-home(title="Click to return to landing page")
+                #new.button.icon.icon-create(title="Create new Lean Change Order for selected items")
+                select#layout.button
+                    option(value='' disabled selected hidden) Select Layout
+                    option(value='standard') Standard
+                    option(value='float'   ) Floating Viewer
+                    option(value='large'   ) Large Viewer
+                    option(value='off'     ) Viewer Off
+                #cross-filter.button.with-icon.icon-check-box(title="") X-Filter
+                #no-colors.button.with-icon.icon-check-box(title="") No Colors
+                .spacer
+                #toggle-dashboard.button.with-toggle(title="") Dashboard
+                #toggle-processes.button.with-toggle(title="") Processes
+                #header-avatar
+        
+        #landing.screen.no-header
+
+            .surface-level-2.pos-abs-left#bookmarks
+            .surface-level-1.pos-abs-max#views
+            .surface-level-2.pos-abs-right#search
+
+        
+        //- #dashboard-filter-bar.hidden
+        //-     #dashboard-filter-message Filtered by 
+        //-     #dashboard-filter-types
+        //-     #dashboard-filter-actions 
+        //-         #dashboard-filter-edit Edit 
+        //-         #dashboard-filter-clear Clear All
+
+        #main.screen
+
+            .surface-level-3.pos-abs-left#dashboard.no-scrollbar
+                #dashboard-counters
+                    .panel-header 
+                        .panel-title 
+                            .panel-title-main#dashboard-counters-title
+                        .panel-controls 
+                            .button#clear-counters-selection.hidden Clear Selection
+                    .panel-content#dashboard-counters-message Selecct from the list of types below to filter the BOM structures. Multiple types can be selected. The counters indicate the number of items in Mechanical, Electrical and Produciton BOM.
+                    .panel-content#dashboard-counters-content.pos-abs-max.no-scrollbar
+                #dashboard-overall
+                    .panel-header 
+                        .panel-title 
+                            .panel-title-main#dashboard-overall-title
+                    .panel-content
+                        .comparison-bar.uniqueM
+                            .label Only in MBOM
+                            .value ?
+                        .comparison-bar.revision
+                            .label Revision Mismatch
+                            .value ?
+                        .comparison-bar.quantity
+                            .label Quantity Mismatch
+                            .value ?
+                        .comparison-bar.matching
+                            .label Exact Matches
+                            .value ?
+                        .comparison-bar.uniqueE
+                            .label Only in EBOM
+                            .value ?
+                #dashboard-types
+                    .panel-header 
+                        .panel-title 
+                            .panel-title-main#dashboard-types-title
+                    .panel-content
+
+            .surface-level-2.pos-abs-left#viewer.viewer
+            .surface-level-2.pos-abs-left#mcad
+            .surface-level-2.pos-abs-bottom#mcad-status
+                .button.matching.status-bar
+                    .label Matches 
+                    .value 0
+                .button.quantity.status-bar
+                    .label Quantity 
+                    .value 0
+                .button.revision.status-bar
+                    .label Revision
+                    .value 0
+                .button.missing.status-bar
+                    .label Missing
+                    .value 0
+            .surface-level-2.pos-abs-right#ecad        
+            .surface-level-2.pos-abs-bottom#ecad-status
+                .button.matching.status-bar
+                    .label Matches 
+                    .value 0
+                .button.quantity.status-bar
+                    .label Quantity 
+                    .value 0
+                .button.revision.status-bar
+                    .label Revision
+                    .value 0
+                .button.missing.status-bar
+                    .label Missing
+                    .value 0         
+            .surface-level-3.pos-abs-right#pbom
+            .surface-level-2.pos-abs-bottom#pbom-sources
+                .button.status-bar
+                    .label Mechanical 
+                    .value 0
+                .button.status-bar
+                    .label Electrical 
+                    .value 0
+                .button.status-bar
+                    .label Production
+                    .value 0
+
+            .surface-level-4.pos-abs-right#details
+            .surface-level-4.pos-abs-right#processes           
+                
+            //- .surface-level-1#alignment.pos-abs-bottom
+            //-     #tabs.tabs(data-tab-group='types')
+            //-     #grids
+            //- .surface-level-3.pos-abs-right#assignment.hidden
+            //-     #assignment-overall
+            //-         .panel-header 
+            //-             .panel-title 
+            //-                 .panel-title-main Assignment status
+            //-         .panel-content
+            //-             #assignment-chart-overall.status-bars
+            //-     #assignment-types
+            //-         .panel-header 
+            //-             .panel-title 
+            //-                 .panel-title-main Status by M/E type
+            //-         .panel-content#assignment-chart-types.assignment-chart-rows
+            //-     #assignment-locations
+            //-         .panel-header 
+            //-             .panel-title 
+            //-                 .panel-title-main Status by location
+            //-         .panel-content#assignment-chart-locations.assignment-chart-rows
+            //- .surface-level-3.pos-abs-right#editor.hidden            
+
+            //- .surface-level-2#ecad-files.pos-abs-right
+
+
+            #create.dialog.surface-level-1
+
+
+            #mcad-sync.dialog.review-changes
+                .dialog-header 
+                    .dialog-title#mcad-sync-title
+                    .dialog-close.icon.icon-close.button.sync-close
+                .dialog-content
+                    table#mcad-sync-table
+                        thead#mcad-sync-thead
+                            tr#mcad-sync-throw
+                                th(colspan='2')
+                        tbody#mcad-sync-tbody
+                            tr#mcad-sync-matches
+                                td.sync-icon 
+                                    .icon.icon-checkmark.filled
+                                td Matching Instances
+                            tr#mcad-sync-update
+                                td.sync-icon  
+                                    .icon.icon-product-alert.filled
+                                td Instances with path update
+                            tr#mcad-sync-new
+                                td.sync-icon 
+                                    .icon.icon-create.filled
+                                td New Instances
+                            tr#mcad-sync-mismatch
+                                td.sync-icon  
+                                    .icon.icon-warning.filled
+                                td Entries requiring action (mapping / removal)
+                    #mcad-sync-message 
+                        #mcad-sync-no-changes There are no changes required. You can close this dialog.
+                        #mcad-sync-review-changes Multiple changes are required as can be seen above. 
+                            br 
+                            |These changes have not been saved in PLM yet, you have to confirm by clicking the Save button.
+                            br
+                            |You can also close this dialog and review the outcome first before saving changes in each tab individually.
+                .dialog-footer
+                    #mcad-sync-close.button.sync-close.default Close
+                    #mcad-sync-save.button Save New &amp; Updated Entries
+
+            #ecad-import.dialog
+                .dialog-header 
+                    .dialog-title#ecad-import-title Import ECAD BOM and files
+                    .dialog-close.icon.icon-close.button.close-ecad-import
+                .dialog-content 
+                    #ecad-import-drop-zone.pos-abs-top
+                    #ecad-import-bom.pos-abs-left.surface-level-1
+                    #ecad-import-files.pos-abs-right.surface-level-1
+                .dialog-footer
+                    .button.close-ecad-import.default Submit
+                    .button.close-ecad-import Close
+
+
+            iframe#frame-download(name='frame-download' style="display:none")

@@ -32,8 +32,12 @@ exports.common = {
         engineeringProjects          : 213,
         engineeringProjectActivities : 211,
         items                        : 57,
+        qualityInspections           : 101,        
         nonConformances              : 98,
         problemReports               : 82,
+        requirementSpecifications    : 142,
+        requirements                 : 143,
+        requirementValidations       : 144,        
 
         // Products & Projects Workspaces
         products               : 95,
@@ -47,10 +51,11 @@ exports.common = {
         // Asset Management Workspaces
         orderProjects          : 283,
         orderProjectDeliveries : 279,
-        assets                 : 280,
-        assetItems             : 282,
-        assetServices          : 284,
+        equipments             : 280,
+        equipmentServices      : 284,
         serialNumbers          : 277,
+        serializedItems        : 282,
+
 
     },
 
@@ -65,6 +70,7 @@ exports.common = {
         numberProperties   : ['Part Number', 'Name', 'label', 'Artikelnummer', 'Bauteilnummer'],
         suffixPrimaryFile  : ['.iam.dwf', '.iam.dwfx', '.ipt.dwf', '.ipt.dwfx'],
         extensionsIncluded : ['dwf', 'dwfx', 'nwd', 'ipt', 'stp', 'step', 'sldprt', 'pdf'],
+        standardFeatures   : {}
     }
 
 }
@@ -89,6 +95,7 @@ exports.applications = {
     compare        : {},
     configurator   : {},
     dashboard      : {},
+    editor         : {},
     explorer       : {},
     impactanalysis : {},
     insights       : {},
@@ -97,6 +104,7 @@ exports.applications = {
         //     workspaceId : 308
         // }]
     },
+    matrix         : {},
     mbom           : {
         // workspaceEBOM : {
         //     workspaceId : null, // uses common.workspaceIds.items per default
@@ -105,12 +113,18 @@ exports.applications = {
         //     workspaceId : null, // uses common.workspaceIds.items per default
         // }
     },
+    mep            : {},
+    mrp            : {},
     portal         : {
-        // downloadPatterns : [{
-        //     fields    : ['NUMBER', 'PDM_ITEM_REVISION'],
-        //     separator : ' ',
-        //     label     : 'Number PDM-Revision'
-        // }]        
+        // panels : {
+        //     insertSearch    : {},
+        //     insertBookmarks : {},
+        //     insertBOM       : {},
+        //     insertDetails   : {},
+        // },
+        // viewerFeatures  : {
+        //     contextMenu : false
+        // }   
     },
     portfolio      : {},
     projects       : {},
@@ -123,6 +137,7 @@ exports.applications = {
             // workspaceId : 571,
         // }
     },
+    worklist       : {},
     addins : {}
 
 }

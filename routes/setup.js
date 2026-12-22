@@ -13,7 +13,7 @@ const pathEnvironments = path.join(pathRoot, 'environments');
 
 const secretPlaceholder = '********';
 const rejectedChars     = /['"`\\\r\n\t]/;
-const themes            = ['light', 'dark', 'black', 'fusion'];
+const themes            = ['light', 'dark', 'black', 'blue', 'fusion'];
 const languages         = ['', 'en', 'ja', 'ko'];
 
 
@@ -52,7 +52,13 @@ const reservedProfiles = ['template', 'custom', 'wizard', 'settings', 'environme
     test the values currently typed into the form, before anything is written to disk. Should the
     request in routes/plm.js ever change, it has to be changed here as well.                     */
 const adminTokenUrl = 'https://developer.api.autodesk.com/authentication/v2/token';
-const adminScope    = 'profapi:img-profile:read';
+
+/*  Signing in from the wizard fills the very same session the applications use afterwards, so it
+    has to ask for the same scopes as perform3LeggedLogin in routes/landing.js. With fewer scopes
+    the wizard itself works, but every application opened after it fails to read or save.        */
+const loginScope    = 'data:read data:search data:write';
+
+const adminScope    = 'data:read';
 
 
 /* ------------------------------------------------------------------------------
@@ -72,8 +78,12 @@ const workspaceKeys = [
     { key : 'engineeringProjects'          , label : 'Engineering Projects'           , aliases : ['Engineering Projects'] },
     { key : 'engineeringProjectActivities' , label : 'Engineering Project Activities' , aliases : ['Engineering Project Activities', 'Project Activities'] },
     { key : 'items'                        , label : 'Items'                          , aliases : ['Items', 'Item Master', 'Parts'] },
+    { key : 'qualityInspections'           , label : 'Quality Inspections'            , aliases : ['Quality Inspections'] },
     { key : 'nonConformances'              , label : 'Non Conformances'               , aliases : ['Non Conformances', 'Non-Conformances', 'Nonconformances', 'Non Conformance Reports', 'NCR'] },
     { key : 'problemReports'               , label : 'Problem Reports'                , aliases : ['Problem Reports', 'Issues'] },
+    { key : 'requirementSpecifications'    , label : 'Requirement Specifications'     , aliases : ['Requirement Specifications', 'Requirements Specifications'] },
+    { key : 'requirements'                 , label : 'Requirements'                   , aliases : ['Requirements'] },
+    { key : 'requirementValidations'       , label : 'Requirement Validations'        , aliases : ['Requirement Validations', 'Requirements Validations'] },
 
     { group : 'Products & Projects Workspaces' },
     { key : 'products'                     , label : 'Products'                       , aliases : ['Products'] },
@@ -84,13 +94,13 @@ const workspaceKeys = [
     { key : 'sparePartsRequests'           , label : 'Spare Parts Requests'           , aliases : ['Spare Parts Requests', 'Spare Part Requests'] },
     { key : 'supplierPackages'             , label : 'Supplier Packages'              , aliases : ['Supplier Packages', 'Supplier Collaboration Packages'] },
 
-    { group : 'Asset Management Workspaces' },
+    { group : 'Equipment Lifecycle Management Workspaces' },
     { key : 'orderProjects'                , label : 'Order Projects'                 , aliases : ['Order Projects'] },
     { key : 'orderProjectDeliveries'       , label : 'Order Project Deliveries'       , aliases : ['Order Project Deliveries', 'Order Deliveries'] },
-    { key : 'assets'                       , label : 'Assets'                         , aliases : ['Assets'] },
-    { key : 'assetItems'                   , label : 'Asset Items'                    , aliases : ['Asset Items'] },
-    { key : 'assetServices'                , label : 'Asset Services'                 , aliases : ['Asset Services'] },
-    { key : 'serialNumbers'                , label : 'Serial Numbers'                 , aliases : ['Serial Numbers'] }
+    { key : 'equipments'                   , label : 'Equipments'                     , aliases : ['Equipments', 'Equipment', 'Assets'] },
+    { key : 'equipmentServices'            , label : 'Equipment Services'             , aliases : ['Equipment Services', 'Asset Services'] },
+    { key : 'serialNumbers'                , label : 'Serial Numbers'                 , aliases : ['Serial Numbers'] },
+    { key : 'serializedItems'              , label : 'Serialized Items'               , aliases : ['Serialized Items', 'Asset Items'] }
 
 ];
 
@@ -321,7 +331,7 @@ router.get('/login', function(req, res, next) {
         + '?response_type=code'
         + '&client_id=' + locals.clientId
         + '&redirect_uri=' + encodeURIComponent(locals.redirectUri)
-        + '&scope=profapi:img-profile:read'
+        + '&scope=' + encodeURIComponent(loginScope)
         + '&code_challenge=' + req.session.code_challenge
         + '&code_challenge_method=S256'
         + '&state=' + encodeURIComponent('/setup');
@@ -656,7 +666,8 @@ router.post('/save', function(req, res, next) {
 
         let pathEnvironment = getEnvironmentPath();
         let previous        = fs.existsSync(pathEnvironment) ? fs.readFileSync(pathEnvironment, 'utf8') : undefined;
-        let contents        = matchLineEndings(renderEnvironment(values), previous);
+        let carried         = readCarriedOver(pathEnvironment);
+        let contents        = matchLineEndings(renderEnvironment(values, '', carried), previous);
 
         if(!isLoadable(contents)) throw new Error('The generated environment file could not be validated.');
 
@@ -684,7 +695,9 @@ router.post('/save', function(req, res, next) {
 
                 values.settings = written.settingsFile;
 
-                fs.writeFileSync(pathEnvironment, matchLineEndings(renderEnvironment(values), previous), 'utf8');
+                let carried         = readCarriedOver(pathEnvironment);
+
+                fs.writeFileSync(pathEnvironment, matchLineEndings(renderEnvironment(values, '', carried), previous), 'utf8');
 
             }
 
@@ -693,6 +706,12 @@ router.post('/save', function(req, res, next) {
             warnings.push('The connection settings were saved, but the workspace ids could not be written : ' + error.message);
         }
 
+    }
+
+    //  Workspace ids are numbered per tenant. Without a discovery the ids on file are still those of
+    //  the tenant this server was connected to until now.
+    if((ids === null) && !isBlank(locals.tenant) && (values.tenant !== locals.tenant)) {
+        warnings.push('The tenant has changed, but the workspace ids still belong to the previous one. After the restart, open this wizard again, sign in and run Discover workspaces.');
     }
 
     let supervised  = isSupervised();
@@ -811,7 +830,7 @@ function saveProfile(req, res, values, ids, profile, files, warnings) {
     try {
 
         let previous = fs.existsSync(pathProfile) ? fs.readFileSync(pathProfile, 'utf8') : undefined;
-        let contents = matchLineEndings(renderEnvironment(values, profile), previous);
+        let contents = matchLineEndings(renderEnvironment(values, profile, readCarriedOver(pathProfile)), previous);
 
         if(!isLoadable(contents)) throw new Error('the generated file could not be validated');
 
@@ -1166,7 +1185,38 @@ function zeroWorkspaceIds() {
 /* ------------------------------------------------------------------------------
     CONFIGURATION FILE GENERATION
    ------------------------------------------------------------------------------ */
-function renderEnvironment(values, profile) {
+/*  Every option this wizard writes itself. Anything else found in the environment file was put
+    there by hand - the BOM cache, server monitoring, Vault viewables, a service account - and is
+    carried over unchanged, because the file is written from scratch with every save.          */
+const environmentOptions = ['tenant', 'clientId', 'redirectUri', 'defaultTheme', 'enableCache', 'debugMode', 'settings', 'uiLanguage', 'adminClientId', 'adminClientSecret', 'vaultGateway', 'vaultName'];
+
+function readCarriedOver(pathFile) {
+
+    let carried = { fusionConnected : false, vaultViewer : false, monitoringSecret : '' };
+
+    if(!fs.existsSync(pathFile)) return carried;
+
+    try {
+
+        delete require.cache[require.resolve(pathFile)];
+
+        let current = require(pathFile);
+
+        for(let key of Object.keys(current)) {
+            if(environmentOptions.indexOf(key) > -1)      continue;
+            if(!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key))   continue;
+            if(typeof JSON.stringify(current[key]) !== 'string') continue;
+            carried[key] = current[key];
+        }
+
+    } catch(error) {
+        console.log('  additional options of ' + path.basename(pathFile) + ' could not be read : ' + error.message);
+    }
+
+    return carried;
+
+}
+function renderEnvironment(values, profile, carried) {
 
     let lines = [];
 
@@ -1234,6 +1284,21 @@ function renderEnvironment(values, profile) {
     lines.push('//  The standard applications of this UX server do not require a Vault connection, the settings usually should be left blank.');
     lines.push('exports.vaultGateway = ' + literal(values.vaultGateway) + ';');
     lines.push('exports.vaultName    = ' + literal(values.vaultName) + ';');
+    lines.push('');
+    lines.push('');
+    lines.push('// ---------------------------------------------------------------------------------------------------------------------------');
+    lines.push('//  OTHER OPTIONS');
+    lines.push('// ---------------------------------------------------------------------------------------------------------------------------');
+    lines.push('//  The setup wizard has no field for these. Change them here by hand, the wizard keeps your values when saving again.');
+    lines.push('//   - fusionConnected  : set to true when using this server with Components provided by the Fusion connector');
+    lines.push('//   - vaultViewer      : set to true to show the viewables of Vault instead of the files in Fusion Manage');
+    lines.push('//   - monitoringSecret : a secret of your choice unlocks the page /monitoring for administrators, blank keeps it locked');
+    lines.push('//   - bomCache         : see https://github.com/dickmans/plm-extensions, file environment.js');
+
+    for(let key of Object.keys(carried || {})) {
+        lines.push('exports.' + key + ' = ' + JSON.stringify(carried[key], null, 4) + ';');
+    }
+
     lines.push('');
     lines.push('');
     lines.push('// ---------------------------------------------------------------------------------------------------------------------------');

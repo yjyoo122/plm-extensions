@@ -15,7 +15,7 @@ block body
             p Unleash the power of Fusion Manage by utilizing its REST API to provide custom built frontends based on Autodesk Platform Services. All solutions manage data in PLM only and take into account the given user's access permission in PLM.
             #side-toolbar.side-toolbar
                 .button#version Review changes by 
-                    span#version-name 11. June 2026
+                    span#version-name 17. December 2026
                 .button#tenant Open related tenant
                     span#tenant-name
                 .button#chrome Learn about the
@@ -31,6 +31,20 @@ block body
                     option(value='dark') Dark Theme
                     option(value='black') Black Theme            
                     option(value='fusion') Fusion Theme            
+                    option(value='blue') Blue Theme
+            p You can track and maintain health of this server using the integrated Server Monitoring utility 
+                .toolbar 
+                    .button#monitoring-docs Learn about 
+                        span.block Server Monitoring
+                    .button#monitoring-open Open
+                        span.block Server Monitor
+            //- p The BOM Cache provides BOM and where-used data within milliseconds by reading the BOMs of your products in the background. It is the base of the impact analysis. Learn how the cache works and how to set it up:
+            //-     .toolbar
+            //-         .button#bomcache-docs Learn about 
+            //-             span.block BOM Cache
+            p All applications are based on the same framework, providing configurable user interface panels. Use the Panel Configuration Studio to explore the available panel types and their configuration options. By copying the derived JSON configuration settings to your custom.js file, you can easily adjust the standard applications to your needs.
+            .button#studio Panel Configuration 
+                span.link Studio
             p Reuse this framework and its examples to build your own custom solutions. The Developer Guide provides documentation for key library functionality, the main framework asset and includes tutorials to get started quickly:
             div.side-toolbar
                 .button#docs Explore the    
@@ -50,7 +64,105 @@ block body
         #main.surface-level-1.no-scrollbar
             .log#framework-changes 
                 h1 Framework Changes
-                table 
+                table
+                    tr
+                        td 17. December 2026
+                        td Framework Update
+                        td AI helped to add new features for table based views: With given settings enabled, users can now adjust grouping, sorting and filtering in views. They can also create adhoc charts when needed.
+                    tr
+                        td 
+                        td BOM Edit Mode
+                        td With given setting enabled, BOM views now provide features for structure edits (beta)
+                    tr
+                        td 1. December 2026
+                        td Bounding Box Selection
+                        td The new feature toggle 
+                            span.code boundingBox 
+                            |now enables the Bounding Box selection mode in the viewer: All elements overlapping with the selected component's bounding box will be highlighted (with tags) while all other elements will be ghosted. A callback function can be used to process the list of part numbers included.
+                            br
+                            |This feature is disabled per default, but enabled in the PLM Portal application by its settings.
+                    tr
+                        td 27. November 2026
+                        td New Theme
+                        td The framework now provides a new blue theme. Select the default theme in the environment file or provide the theme URL parameter to switch the theme on the fly. 
+                            br
+                            |You can now select from the following standard themes: light, dark, fusion, black, blue.
+                    tr
+                        td 26. November 2026
+                        td Enhancement
+                        td Live Deployment : Custom applications now can be added dynamically without a server restart as custom applications do no longer require explicit definition in /routes/landing.js. Once you copy a new pug file to /views/custom, an endpoint with the same name now becomes available automatically. See remrks in /routes/landing.js for details.
+                    tr
+                        td 4. November 2026
+                        td Enhancement
+                        td File downloads in BOM panels have been improved, offering a better user experience and performance.
+                            br
+                            |It is recommended to use BOM views which include the Attachments column for best performance.
+                    tr
+                        td 
+                        td New Feature
+                        td If viewing files (dwf) are not available in PLM, but in connected Vault, these viewing files now can be used. This will work for Items being uploaded with the standard Vault Connector which have the itemId stored in property 
+                            span.code PDM_ITEM_ID
+                            |. To use the viewing files of Vault instead of the files in PLM, set the given option in your environment file: 
+                            br
+                            span.code vaultViewer = true;
+                            |&nbsp;&nbsp;&nbsp;(or use the matching environment variable 
+                            span.code VAULT_VIEWER
+                            |)
+                    tr
+                        td 3. November 2026
+                        td Enhancement
+                        td Improved session handling prevents timeout of sessions after 90 minutes of inactivity.
+                            br
+                            |Sessions now get extended automatically using refresh tokens.
+                    tr
+                        td 27. October 2026
+                        td New Panel Type
+                        td Added new panel type for the display of a grid row's details: 
+                            span.code insertGridRowDetails()
+                            |.
+                            br
+                            |See the Panel Configuration Studio for supported runtime parameters.
+                    tr
+                        td 2. October 2026
+                        td Security
+                        td Improved security of the server's platform services
+                    tr
+                        td 30. September 2026
+                        td *NEW* System Monitoring
+                        td New administration utility at 
+                            span.code /monitoring 
+                            |for reviewing sessions, memory, caches, configuration/environment files and more. 
+                            br
+                            |Requires the new setting 
+                            span.code monitoringSecret 
+                            |in addition to system admin group membership. See the utility's own documentation for details.                
+                    tr
+                        td 25. September 2026
+                        td Drag &amp; Drop
+                        td Added drag &amp; drop zone to editable attachments panels, enabling upload of single or multiple files. This can be used to upload new files or to update existing files.
+                    tr
+                        td 16. September 2026
+                        td Viewer Enhancement
+                        td Added two new custom extensions to the viewer engine, allowing for tagging of components and shelf views. Both can be enabled in the common setings or application specific settings using properties 'tags' and 'listViews'. Both are enabled in the PLM Portal per default, but disabled in other applications.
+                    tr  
+                        td 22. July 2026
+                        td New Application
+                        td Initial release of the 
+                            strong Requirements Specification Editor
+                    tr  
+                        td 20. July 2026
+                        td Framework Enhancement
+                        td Added 
+                            strong Panel Configuration Studio 
+                            |for easy configuration of UI panels
+                    tr  
+                        td 
+                        td Viewer Standard Features
+                        td The new setting 
+                            span.code common.viewer.standardFeatures 
+                            |now defines the standard viewer features for all viewer instances. While it can be changed globally, application specific overrides still are possible. Either by providing the full set of features or single features only (ie 
+                            span.code viewerFeatures : { markup : true, selectFile : false} 
+                            |). The viewerFeatures settings of various applications have been changed in settings.js so that they only change settings that are different from the default values. This way, changes can be applied faster and the settings file size decreases.
                     tr  
                         td 24. April 2026
                         td New Application
@@ -340,6 +452,7 @@ block body
                 .tiles-group-title Managing Change
                 .tiles-group-subtitle Establish collaborative processes based on engineering data to keep all stakeholders in sync. These Applications require configuration changes using the Workspace Manager and/or even changes to scripts. 
                 .tiles-group-list
+                    include ../docs/app-editor.pug
                     include ../docs/app-design-reviews.pug
                     include ../docs/app-change-impact-analysis.pug                
             .tiles-group

@@ -43,7 +43,7 @@ const PACKAGE_FOLDER_NAME = 'Fusion Manage UX';
 const SHORTCUT_NAME       = 'Fusion Manage UX.lnk';
 const NODE_DIST_BASE      = 'https://nodejs.org/dist';
 const NODE_INDEX_URL      = 'https://nodejs.org/dist/index.json';
-const NODE_FALLBACK       = 'v22.11.0';    // used only when the release index cannot be fetched
+const NODE_FALLBACK       = 'v26.15.1';    // used only when the release index cannot be fetched
 
 
 //  Files and folders copied into the package. Anything not listed here never ships.
@@ -54,6 +54,7 @@ const COPY_ITEMS = [
     { name: 'settings.js',    required: true  },
     { name: 'README.md',      required: false },
     { name: 'bin',            required: true  },
+    { name: 'lib',            required: true  },
     { name: 'routes',         required: true  },
     { name: 'views',          required: true  },
     { name: 'public',         required: true  },
@@ -68,8 +69,10 @@ const COPY_ITEMS = [
 const EMPTY_DIRS = [
     'uploads',
     'keys',
+    'bom-cache',
     'storage',
     'storage/cache',
+    'storage/images',
     'storage/downloads',
     'storage/excel-export',
     'storage/exports',

@@ -12,6 +12,7 @@ html
         link(rel='stylesheet', href='/stylesheets/framework/dialogs.css')
         link(rel='stylesheet', href='/stylesheets/framework/fonts.css')
         link(rel='stylesheet', href='/stylesheets/framework/styles.css')
+        link(rel='stylesheet', href='/stylesheets/framework/dnd.css')
         unless i18n && i18n.enabled === false
             link(rel='stylesheet', href='/stylesheets/framework/i18n.css')
         link(rel='stylesheet', href='/stylesheets/framework/setup-link.css')
@@ -36,9 +37,14 @@ html
             script(src='/i18n/dictionaries.js')
             script(src='/javascripts/framework/i18n.js')
 
+        script(src='/javascripts/framework/registry.js')
+        script(src='/javascripts/framework/dnd.js')
         script(src='/javascripts/framework/utils.js')
+        script(src='/javascripts/framework/dialogs.js')
         script(src='/javascripts/framework/setup-link.js')
         script(src='/javascripts/contents/viewer.js')
+        script(src='/javascripts/extensions/partNumberTags.js')
+        script(src='/javascripts/extensions/componentsListViews.js')        
         script(src='/javascripts/contents/item.js')
         script(src='/javascripts/contents/nav.js')
         script(src='/javascripts/contents/classification.js')

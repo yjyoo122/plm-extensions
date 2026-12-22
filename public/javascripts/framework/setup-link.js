@@ -31,7 +31,7 @@
     const HOME_TOOLTIP = 'Back to the overview of all applications';
     const FULLSCREEN_ENTER = 'Full screen (Esc to leave)';
     const FULLSCREEN_EXIT  = 'Leave full screen';
-    const THEMES       = ['light', 'dark', 'black', 'fusion'];
+    const THEMES       = ['light', 'dark', 'black', 'blue', 'fusion'];
 
     /*  Deliberately /landing and not / : exports.server.landingPage may point / at one
         single application, in which case / would never reach the overview again. The
